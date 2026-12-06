@@ -120,6 +120,9 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 .cart-qty{display:flex;align-items:center;gap:8px}
 .cart-qty button{width:34px;height:34px;border:1px solid var(--cream);border-radius:50%;background:var(--red);font-size:1.2rem}
 #cart-total{font-weight:700}
+#cart-method{margin:12px 0;padding:8px 12px;border:1px solid #aa7450;border-radius:10px}
+#cart-method label{display:block;padding:5px 0;font-size:1.05rem}
+#cart-method input{accent-color:var(--gold);margin-right:7px}
 #cart-variant{margin-top:10px}
 #cart-options{display:block;width:100%;margin-top:4px;padding:6px;border-radius:6px;font:inherit}
 </style></head>
@@ -223,6 +226,11 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 <h2 id="cart-title">Carrito</h2>
 <p id="cart-empty">Tu carrito está vacío</p>
 <ul id="cart-items"></ul>
+<fieldset id="cart-method" hidden>
+<legend id="cart-method-title">Cómo quieres recibir el pedido</legend>
+<label><input type="radio" name="cart-method" value="pickup" checked><span id="cart-pickup-label">Recogida · Gratis</span></label>
+<label><input type="radio" name="cart-method" value="delivery"><span id="cart-delivery-label">Reparto a domicilio · 2,99 €</span></label>
+</fieldset>
 <p id="cart-total" hidden></p>
 <a class="cart-action" id="cart-send" target="_blank" rel="noopener" hidden>Pedir por WhatsApp</a>
 </div>
@@ -368,6 +376,14 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     fr:['Panier','Ajouter au panier','Choisissez une option','Votre panier est vide','Total','Commander sur WhatsApp','Fermer le panier','Retirer une unité de','Ajouter une unité de','Ajouté au panier'],
     nl:['Winkelwagen','Toevoegen','Kies een optie','Je winkelwagen is leeg','Totaal','Bestellen via WhatsApp','Winkelwagen sluiten','Eén stuk minder van','Eén stuk meer van','Toegevoegd']
   };
+  const deliveryFee=299;
+  const method=document.getElementById('cart-method');
+  const methodCopy={
+    es:['Cómo quieres recibir el pedido','Recogida · Gratis','Reparto a domicilio'],
+    en:['How would you like to get your order?','Pickup · Free','Delivery'],
+    fr:['Comment recevoir votre commande ?','À emporter · Gratuit','Livraison à domicile'],
+    nl:['Hoe wil je je bestelling ontvangen?','Afhalen · Gratis','Thuisbezorging']
+  };
   const labels=()=>copy[document.documentElement.lang]||copy.es;
   const money=(cents,lang=document.documentElement.lang)=>new Intl.NumberFormat(lang,{style:'currency',currency:'EUR'}).format(cents/100);
   const close=document.getElementById('cart-close');
@@ -445,10 +461,18 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     }
     document.getElementById('cart-empty').textContent=empty;
     document.getElementById('cart-empty').hidden=counts>0;
-    total.textContent=totalLabel+': '+money(cents);
+    const [methodTitle,pickupLabel,deliveryLabel]=methodCopy[document.documentElement.lang]||methodCopy.es;
+    const delivery=method.querySelector('input:checked').value==='delivery';
+    const fee=delivery?deliveryFee:0;
+    method.hidden=!counts;
+    document.getElementById('cart-method-title').textContent=methodTitle;
+    document.getElementById('cart-pickup-label').textContent=pickupLabel;
+    document.getElementById('cart-delivery-label').textContent=deliveryLabel+' · '+money(deliveryFee);
+    total.textContent=totalLabel+': '+money(cents+fee);
     total.hidden=!counts;
     send.hidden=!counts;
-    message.push('','Total: '+money(cents,'es-ES'));
+    message.push('',delivery?'Reparto a domicilio — '+money(fee,'es-ES'):'Recogida en el local — gratis',
+      'Total: '+money(cents+fee,'es-ES'));
     shop.searchParams.set('text',message.join('\n'));
     send.href=shop.href;
   }
@@ -484,6 +508,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     product.close();
     status.textContent=labels()[9]+'. '+openButton.textContent;
   });
+  method.addEventListener('change',render);
   document.addEventListener('troas-languagechange',render);
   render();
 })();
