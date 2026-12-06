@@ -125,6 +125,10 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 #cart-method input{accent-color:var(--gold);margin-right:7px}
 #cart-variant{margin-top:10px}
 #cart-options{display:block;width:100%;margin-top:4px;padding:6px;border-radius:6px;font:inherit}
+#pay-panel[hidden],#cart-contents[hidden]{display:none}
+#pay-widget:not(:empty){background:white;color:#1a0907;border-radius:12px;padding:8px;margin:12px 0}
+#pay-widget [data-sumup-id="payment_option"][data-sumup-item="card"]{display:none}
+#pay-start{background:#050505;color:white}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -224,7 +228,7 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 <div class="product-box">
 <form method="dialog"><button class="x" id="cart-close" aria-label="Cerrar carrito">&times;</button></form>
 <h2 id="cart-title">Carrito</h2>
-<p id="cart-empty">Tu carrito está vacío</p>
+<div id="cart-contents"><p id="cart-empty">Tu carrito está vacío</p>
 <ul id="cart-items"></ul>
 <fieldset id="cart-method" hidden>
 <legend id="cart-method-title">Cómo quieres recibir el pedido</legend>
@@ -232,7 +236,15 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 <label><input type="radio" name="cart-method" value="delivery"><span id="cart-delivery-label">Reparto a domicilio · 2,99 €</span></label>
 </fieldset>
 <p id="cart-total" hidden></p>
-<a class="cart-action" id="cart-send" target="_blank" rel="noopener" hidden>Pedir por WhatsApp</a>
+<button type="button" class="cart-action" id="pay-start" hidden>Pagar con Apple Pay</button>
+<a class="cart-action" id="cart-send" target="_blank" rel="noopener" hidden>Pedir por WhatsApp</a></div>
+<section id="pay-panel" hidden>
+<p id="pay-status" role="status"></p>
+<div id="pay-widget"></div>
+<button type="button" class="cart-action" id="pay-check" hidden>Verificar pago</button>
+<a class="cart-action" id="pay-send" target="_blank" rel="noopener" hidden>Enviar pedido por WhatsApp</a>
+<button type="button" class="cart-action" id="pay-reset" hidden>Volver al carrito</button>
+</section>
 </div>
 </dialog>
 <script>
@@ -408,6 +420,167 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     }
   }catch{}
 
+  const paymentUrl='https://troas-burger-payments.netlify.app/pay';
+  const paymentStore='troas-payment-v1';
+  const payButton=document.getElementById('pay-start');
+  const payPanel=document.getElementById('pay-panel');
+  const payStatus=document.getElementById('pay-status');
+  const payCheck=document.getElementById('pay-check');
+  const payReset=document.getElementById('pay-reset');
+  const paySend=document.getElementById('pay-send');
+  const cartContents=document.getElementById('cart-contents');
+  const widgetTarget=document.getElementById('pay-widget');
+  const paymentCopy={
+    es:['Pagar con Apple Pay','Preparando el pago…','Pago pendiente. Comprueba el estado antes de volver a pagar.','Pago confirmado','Enviar pedido por WhatsApp','Verificar pago','Volver al carrito','No se pudo consultar el pago. Vuelve a verificarlo.','Pago rechazado o caducado.','Apple Pay no está disponible en este dispositivo.','Nuevo pedido','Autoriza el pago con Apple Pay para continuar.'],
+    en:['Pay with Apple Pay','Preparing checkout…','Payment pending. Check its status before trying again.','Payment confirmed','Send order via WhatsApp','Check payment','Back to cart','Could not check the payment. Try checking again.','Payment failed or expired.','Apple Pay is unavailable on this device.','New order','Authorize the payment with Apple Pay to continue.'],
+    fr:['Payer avec Apple Pay','Préparation du paiement…','Paiement en attente. Vérifiez son statut avant de réessayer.','Paiement confirmé','Envoyer la commande sur WhatsApp','Vérifier le paiement','Retour au panier','Impossible de vérifier le paiement. Réessayez.','Paiement refusé ou expiré.','Apple Pay est indisponible sur cet appareil.','Nouvelle commande','Autorisez le paiement avec Apple Pay pour continuer.'],
+    nl:['Betaal met Apple Pay','Betaling voorbereiden…','Betaling in behandeling. Controleer de status voordat je opnieuw betaalt.','Betaling bevestigd','Bestelling via WhatsApp versturen','Betaling controleren','Terug naar winkelwagen','Betaling kon niet worden gecontroleerd. Probeer opnieuw.','Betaling geweigerd of verlopen.','Apple Pay is niet beschikbaar op dit apparaat.','Nieuwe bestelling','Bevestig de betaling met Apple Pay om verder te gaan.']
+  };
+  const paymentLabels=()=>paymentCopy[document.documentElement.lang]||paymentCopy.es;
+  let payment=null,widget=null,creating=false,checking=false,sdk=null;
+  try{payment=JSON.parse(sessionStorage.getItem(paymentStore)||'null')}catch{}
+  const appleAvailable=(()=>{
+    try{return typeof window.ApplePaySession!=='undefined'&&window.ApplePaySession.canMakePayments()}catch{return false}
+  })();
+
+  function savePayment(){
+    try{
+      if(payment)sessionStorage.setItem(paymentStore,JSON.stringify(payment));
+      else sessionStorage.removeItem(paymentStore);
+    }catch{}
+  }
+
+  async function paymentRequest(payload){
+    const res=await fetch(paymentUrl,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+    if(!res.ok)throw Error('Payment unavailable');
+    return await res.json();
+  }
+
+  function loadWidget(){
+    if(window.SumUpCard)return Promise.resolve();
+    if(!sdk)sdk=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js';
+      script.onload=resolve;
+      script.onerror=()=>{script.remove();sdk=null;reject(Error('Widget unavailable'))};
+      document.head.append(script);
+    });
+    return sdk;
+  }
+
+  function unmountWidget(){
+    widget?.unmount();
+    widget=null;
+    widgetTarget.replaceChildren();
+  }
+
+  function renderPayment(){
+    const t=paymentLabels();
+    payButton.textContent=t[0];
+    payButton.hidden=!items.size||!appleAvailable||Boolean(payment);
+    payButton.disabled=creating;
+    payPanel.hidden=!payment;
+    cartContents.hidden=Boolean(payment);
+    if(!payment)return;
+    const paid=payment.state==='paid';
+    const terminal=payment.state==='failed';
+    payStatus.textContent=paid?t[3]+' · '+money(payment.result.amount):
+      t[{creating:1,pending:2,error:7,failed:8,unavailable:9,ready:11}[payment.state]??2];
+    paySend.hidden=!paid;
+    paySend.textContent=t[4];
+    payCheck.hidden=paid||terminal||!payment.receipt;
+    payCheck.disabled=checking;
+    payCheck.textContent=t[5];
+    payReset.hidden=!paid&&!terminal&&Boolean(payment.receipt||creating);
+    payReset.textContent=paid?t[10]:t[6];
+    if(paid){
+      const result=payment.result;
+      const lines=['Hola, Troas Burger. Este pedido está PAGADO:',''];
+      for(const row of result.items)lines.push(row.quantity+' × '+row.name+' — '+money(row.cents*row.quantity,'es-ES'));
+      lines.push('',result.method==='delivery'?'Reparto a domicilio — '+money(result.fee,'es-ES'):'Recogida en el local — gratis',
+        'Total pagado: '+money(result.amount,'es-ES'),'Referencia de pago: '+result.reference);
+      if(result.method==='delivery')lines.push('Dirección de entrega: ');
+      const url=new URL(shop);
+      url.searchParams.set('text',lines.join('\n'));
+      paySend.href=url.href;
+    }
+  }
+
+  async function verifyPayment(){
+    if(!payment?.receipt||checking||payment.state==='paid')return;
+    checking=true;
+    renderPayment();
+    try{
+      const result=await paymentRequest({action:'verify',receipt:payment.receipt});
+      if(result.paid===true){
+        payment.state='paid';
+        payment.result=result;
+        unmountWidget();
+      }else if(['FAILED','EXPIRED','CANCELLED'].includes(result.status)){
+        payment.state='failed';
+        unmountWidget();
+      }else if(payment.state!=='ready')payment.state='pending';
+    }catch{payment.state='error';}
+    finally{checking=false;savePayment();renderPayment();}
+  }
+
+  async function mountPayment(){
+    if(!appleAvailable){payment.state='unavailable';renderPayment();return;}
+    await loadWidget();
+    if(!payment?.checkoutId||payment.state!=='ready')return;
+    const language={es:'es-ES',en:'en-GB',fr:'fr-FR',nl:'nl-BE'};
+    widget=window.SumUpCard.mount({
+      id:'pay-widget',checkoutId:payment.checkoutId,locale:language[document.documentElement.lang],country:'ES',
+      onPaymentMethodsLoad(methods){
+        return methods.map(method=>typeof method==='string'?method:method.id)
+          .filter(id=>/^apple[-_]?pay$/i.test(id));
+      },
+      onResponse(event){
+        if(event==='sent'){payment.state='pending';savePayment();renderPayment();}
+        if(['success','fail','error'].includes(event))verifyPayment();
+      }
+    });
+  }
+
+  payButton.addEventListener('click',async()=>{
+    if(creating||payment||!items.size||!appleAvailable)return;
+    creating=true;
+    const order={action:'create',items:[...items],method:method.querySelector('input:checked').value,attempt:crypto.randomUUID()};
+    payment={state:'creating'};
+    renderPayment();
+    try{
+      const result=await paymentRequest(order);
+      payment={...result,state:'ready'};
+      savePayment();
+      await mountPayment();
+    }catch{payment.state='error';}
+    finally{creating=false;savePayment();renderPayment();}
+  });
+  payCheck.addEventListener('click',verifyPayment);
+  payReset.addEventListener('click',()=>{
+    if(creating||checking)return;
+    if(payment.state==='paid'){
+      items.clear();
+      try{localStorage.removeItem(storageKey)}catch{}
+    }
+    unmountWidget();
+    payment=null;
+    savePayment();
+    render();
+  });
+  async function resumePayment(){
+    if(!payment?.receipt||payment.state==='paid'||payment.state==='failed')return;
+    await verifyPayment();
+    if(payment?.state==='ready'&&!widget)try{await mountPayment()}catch{payment.state='error';renderPayment();}
+  }
+  window.addEventListener('pageshow',()=>{
+    if(new URLSearchParams(location.search).get('pago')==='volver'&&payment){
+      if(!cart.open)cart.showModal();
+      resumePayment();
+    }
+  });
+
   function displayName(entry){
     const variant=entry.variant?entry.price.textContent.trim().replace(/\s+\d+,\d{2}\s*€$/,''):'';
     return entry.name.textContent+(variant?' · '+variant:'');
@@ -475,6 +648,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
       'Total: '+money(cents+fee,'es-ES'));
     shop.searchParams.set('text',message.join('\n'));
     send.href=shop.href;
+    renderPayment();
   }
 
   document.getElementById('carta').addEventListener('click',event=>{
@@ -501,7 +675,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     change(key,Number(delta));
     ([...list.querySelectorAll('button')].find(next=>next.dataset.key===key&&next.dataset.delta===delta&&!next.disabled)||close).focus();
   });
-  openButton.addEventListener('click',()=>{render();cart.showModal();});
+  openButton.addEventListener('click',()=>{render();cart.showModal();if(!widget)resumePayment();});
   addButton.addEventListener('click',()=>{
     if(!catalog.has(options.value))return;
     change(options.value,1);
