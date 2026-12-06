@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Prueba de Apple Pay · Troas Burger</title>
+<style>body{background:#120907;color:#fff4db;font:1rem system-ui;max-width:28rem;margin:10vh auto;padding:0 1.25rem}h1{font-size:1.75rem}#sumup-card:empty{display:none}#sumup-card{background:white;color:#1a0907;border-radius:12px;padding:8px;margin:1.25rem 0}strong{color:#ffb43a}</style></head>
+<body><main><h1>Prueba de Apple Pay</h1><p>Troas Burger · <strong>1,00 €</strong></p><p>Es un cargo real de prueba. Confírmalo solo si quieres continuar. No genera un pedido de comida.</p>
+<div id="sumup-card"></div><p id="status" role="status">Abre tu enlace privado para cargar el pago.</p></main>
+<script src="https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js"></script>
+<script>
+const status=document.getElementById('status');
+const checkoutId=location.hash.slice(1);
+if(/^[a-f0-9-]{36}$/i.test(checkoutId)){
+  if(!window.SumUpCard)status.textContent='El formulario de SumUp no se ha cargado. Vuelve a abrir el enlace.';
+  else{
+    status.textContent='Buscando Apple Pay en este dispositivo…';
+    window.SumUpCard.mount({checkoutId,locale:'es-ES',country:'ES',
+      onPaymentMethodsLoad(methods){
+        const apple=methods.map(method=>typeof method==='string'?method:method.id).filter(id=>/^apple[-_]?pay$/i.test(id));
+        status.textContent=apple.length?'Confirma en Apple Pay si quieres hacer la prueba.':
+          'Apple Pay no está disponible en este dispositivo o en esta sesión. Prueba en Safari con Apple Pay configurado.';
+        return apple;
+      },
+      onResponse(event){
+        if(event==='success')status.textContent='SumUp ha recibido la operación. Comprueba el resultado en Wallet y en tu panel de SumUp.';
+        if(event==='error'||event==='fail')status.textContent='SumUp no pudo completar la operación. Comprueba en Wallet antes de volver a intentarlo.';
+      }
+    });
+  }
+}
+</script></body></html>
