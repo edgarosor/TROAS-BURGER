@@ -530,6 +530,9 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     const language={es:'es-ES',en:'en-GB',fr:'fr-FR',nl:'nl-BE'};
     widget=window.SumUpCard.mount({
       id:'pay-widget',checkoutId:payment.checkoutId,locale:language[document.documentElement.lang],country:'ES',
+      ...(location.hash === '#sumup:google-pay-demo-mode' && {
+        googlePay:{merchantId:'BCR2DN6D6KRPRAKJ',merchantName:'Chiringuito Troas Burger'}
+      }),
       onResponse(event){
         if(event==='sent'){payment.state='pending';savePayment();renderPayment();}
         if(['success','fail','error'].includes(event))verifyPayment();
