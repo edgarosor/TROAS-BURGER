@@ -541,8 +541,24 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
       if(!container.isConnected)return;
       try{
         const client=new window.SumUp.SwiftCheckout('sup_pk_8KPOcEe1AOgPk41LSM7jzHPu75K1c4e6N');
+        const request=client.paymentRequest({
+          countryCode:'ES',
+          locale:'es-ES',
+          total:{label:'Troas Burger',amount:{currency:'EUR',value:(payment.amount/100).toFixed(2)}},
+          methodData:[{
+            supportedMethods:'google_pay',
+            data:{merchantInfo:{merchantId:'BCR2DN6D6KRPRAKJ',merchantName:'Chiringuito Troas Burger'}}
+          }]
+        });
         client.elements({label:'pay'})
-          .onSubmit(()=>{status.textContent='Demostración de Google Pay. No se ha realizado ningún cobro.';})
+          .onSubmit(async event=>{
+            try{
+              await request.show(event);
+              status.textContent='Demostración terminada. No se ha realizado ningún cobro.';
+            }catch{
+              status.textContent='Google Pay no ha autorizado ningún pago en esta demostración.';
+            }
+          })
           .mount({paymentMethods:[{id:'google_pay'}],container:button});
       }catch{
         status.textContent='La demostración de Google Pay no se pudo cargar.';
