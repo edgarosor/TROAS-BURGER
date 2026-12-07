@@ -501,6 +501,8 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
       for(const row of result.items)lines.push(row.quantity+' × '+row.name+' — '+money(row.cents*row.quantity,'es-ES'));
       lines.push('',result.method==='delivery'?'Reparto a domicilio — '+money(result.fee,'es-ES'):'Recogida en el local — gratis',
         'Total pagado: '+money(result.amount,'es-ES'),'Referencia de pago: '+result.reference);
+      if(result.transactionCode)lines.push('Código de SumUp: '+result.transactionCode);
+      lines.push('', 'Comprobar pago:', result.receiptUrl||'https://me.sumup.com/es-es/sales');
       if(result.method==='delivery')lines.push('Dirección de entrega: ');
       const url=new URL(shop);
       url.searchParams.set('text',lines.join('\n'));
