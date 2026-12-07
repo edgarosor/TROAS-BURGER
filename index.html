@@ -127,7 +127,6 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 #cart-options{display:block;width:100%;margin-top:4px;padding:6px;border-radius:6px;font:inherit}
 #pay-panel[hidden],#cart-contents[hidden]{display:none}
 #pay-widget:not(:empty){background:white;color:#1a0907;border-radius:12px;padding:8px;margin:12px 0}
-#pay-widget [data-sumup-id="payment_option"][data-sumup-item="card"]{display:none}
 #pay-start{background:#050505;color:white}
 </style></head>
 <body>
@@ -237,7 +236,7 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 <label><input type="radio" name="cart-method" value="delivery"><span id="cart-delivery-label">Reparto a domicilio · 2,99 €</span></label>
 </fieldset>
 <p id="cart-total" hidden></p>
-<button type="button" class="cart-action" id="pay-start" hidden>Pagar con Apple Pay</button>
+<button type="button" class="cart-action" id="pay-start" hidden>Pagar en línea</button>
 <a class="cart-action" id="cart-send" target="_blank" rel="noopener" hidden>Pedir por WhatsApp</a></div>
 <section id="pay-panel" hidden>
 <p id="pay-status" role="status"></p>
@@ -432,17 +431,14 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   const cartContents=document.getElementById('cart-contents');
   const widgetTarget=document.getElementById('pay-widget');
   const paymentCopy={
-    es:['Pagar con Apple Pay','Preparando el pago…','Pago pendiente. Comprueba el estado antes de volver a pagar.','Pago confirmado','Enviar pedido por WhatsApp','Verificar pago','Volver al carrito','No se pudo consultar el pago. Vuelve a verificarlo.','Pago rechazado o caducado.','Apple Pay no está disponible en este dispositivo.','Nuevo pedido','Autoriza el pago con Apple Pay para continuar.'],
-    en:['Pay with Apple Pay','Preparing checkout…','Payment pending. Check its status before trying again.','Payment confirmed','Send order via WhatsApp','Check payment','Back to cart','Could not check the payment. Try checking again.','Payment failed or expired.','Apple Pay is unavailable on this device.','New order','Authorize the payment with Apple Pay to continue.'],
-    fr:['Payer avec Apple Pay','Préparation du paiement…','Paiement en attente. Vérifiez son statut avant de réessayer.','Paiement confirmé','Envoyer la commande sur WhatsApp','Vérifier le paiement','Retour au panier','Impossible de vérifier le paiement. Réessayez.','Paiement refusé ou expiré.','Apple Pay est indisponible sur cet appareil.','Nouvelle commande','Autorisez le paiement avec Apple Pay pour continuer.'],
-    nl:['Betaal met Apple Pay','Betaling voorbereiden…','Betaling in behandeling. Controleer de status voordat je opnieuw betaalt.','Betaling bevestigd','Bestelling via WhatsApp versturen','Betaling controleren','Terug naar winkelwagen','Betaling kon niet worden gecontroleerd. Probeer opnieuw.','Betaling geweigerd of verlopen.','Apple Pay is niet beschikbaar op dit apparaat.','Nieuwe bestelling','Bevestig de betaling met Apple Pay om verder te gaan.']
+    es:['Pagar en línea','Preparando el pago…','Pago pendiente. Comprueba el estado antes de volver a pagar.','Pago confirmado','Enviar pedido por WhatsApp','Verificar pago','Volver al carrito','No se pudo consultar el pago. Vuelve a verificarlo.','Pago rechazado o caducado.','El pago en línea no está disponible en este dispositivo.','Nuevo pedido','Elige una forma de pago para continuar.'],
+    en:['Pay online','Preparing checkout…','Payment pending. Check its status before trying again.','Payment confirmed','Send order via WhatsApp','Check payment','Back to cart','Could not check the payment. Try checking again.','Payment failed or expired.','Online payment is unavailable on this device.','New order','Choose a payment method to continue.'],
+    fr:['Payer en ligne','Préparation du paiement…','Paiement en attente. Vérifiez son statut avant de réessayer.','Paiement confirmé','Envoyer la commande sur WhatsApp','Vérifier le paiement','Retour au panier','Impossible de vérifier le paiement. Réessayez.','Paiement refusé ou expiré.','Le paiement en ligne est indisponible sur cet appareil.','Nouvelle commande','Choisissez un moyen de paiement pour continuer.'],
+    nl:['Betaal online','Betaling voorbereiden…','Betaling in behandeling. Controleer de status voordat je opnieuw betaalt.','Betaling bevestigd','Bestelling via WhatsApp versturen','Betaling controleren','Terug naar winkelwagen','Betaling kon niet worden gecontroleerd. Probeer opnieuw.','Betaling geweigerd of verlopen.','Online betalen is niet beschikbaar op dit apparaat.','Nieuwe bestelling','Kies een betaalmethode om verder te gaan.']
   };
   const paymentLabels=()=>paymentCopy[document.documentElement.lang]||paymentCopy.es;
   let payment=null,widget=null,creating=false,checking=false,sdk=null;
   try{payment=JSON.parse(sessionStorage.getItem(paymentStore)||'null')}catch{}
-  const appleAvailable=(()=>{
-    try{return typeof window.ApplePaySession!=='undefined'&&window.ApplePaySession.canMakePayments()}catch{return false}
-  })();
 
   function savePayment(){
     try{
@@ -479,7 +475,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   function renderPayment(){
     const t=paymentLabels();
     payButton.textContent=t[0];
-    payButton.hidden=!items.size||!appleAvailable||Boolean(payment);
+    payButton.hidden=!items.size||Boolean(payment);
     payButton.disabled=creating;
     payPanel.hidden=!payment;
     cartContents.hidden=Boolean(payment);
@@ -529,16 +525,11 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   }
 
   async function mountPayment(){
-    if(!appleAvailable){payment.state='unavailable';renderPayment();return;}
     await loadWidget();
     if(!payment?.checkoutId||payment.state!=='ready')return;
     const language={es:'es-ES',en:'en-GB',fr:'fr-FR',nl:'nl-BE'};
     widget=window.SumUpCard.mount({
       id:'pay-widget',checkoutId:payment.checkoutId,locale:language[document.documentElement.lang],country:'ES',
-      onPaymentMethodsLoad(methods){
-        return methods.map(method=>typeof method==='string'?method:method.id)
-          .filter(id=>/^apple[-_]?pay$/i.test(id));
-      },
       onResponse(event){
         if(event==='sent'){payment.state='pending';savePayment();renderPayment();}
         if(['success','fail','error'].includes(event))verifyPayment();
@@ -547,7 +538,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
   }
 
   payButton.addEventListener('click',async()=>{
-    if(creating||payment||!items.size||!appleAvailable)return;
+    if(creating||payment||!items.size)return;
     creating=true;
     const order={action:'create',items:[...items],method:method.querySelector('input:checked').value,attempt:crypto.randomUUID()};
     payment={state:'creating'};
