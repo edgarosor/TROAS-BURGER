@@ -470,6 +470,7 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     widget?.unmount();
     widget=null;
     widgetTarget.replaceChildren();
+    document.getElementById('google-pay-demo')?.remove();
   }
 
   function renderPayment(){
@@ -524,20 +525,45 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
     finally{checking=false;savePayment();renderPayment();}
   }
 
+  function mountGooglePayDemo(){
+    const container=document.createElement('div');
+    container.id='google-pay-demo';
+    const status=document.createElement('p');
+    status.setAttribute('role','status');
+    status.textContent='Google Pay · Demostración sin cobro';
+    const button=document.createElement('div');
+    container.append(status,button);
+    widgetTarget.before(container);
+
+    const script=document.createElement('script');
+    script.src='https://js.sumup.com/swift-checkout/v1/sdk.js';
+    script.onload=()=>{
+      if(!container.isConnected)return;
+      try{
+        const client=new window.SumUp.SwiftCheckout('sup_pk_8KPOcEe1AOgPk41LSM7jzHPu75K1c4e6N');
+        client.elements({label:'pay'})
+          .onSubmit(()=>{status.textContent='Demostración de Google Pay. No se ha realizado ningún cobro.';})
+          .mount({paymentMethods:[{id:'google_pay'}],container:button});
+      }catch{
+        status.textContent='La demostración de Google Pay no se pudo cargar.';
+      }
+    };
+    script.onerror=()=>{status.textContent='La demostración de Google Pay no se pudo cargar.';};
+    container.append(script);
+  }
+
   async function mountPayment(){
     await loadWidget();
     if(!payment?.checkoutId||payment.state!=='ready')return;
     const language={es:'es-ES',en:'en-GB',fr:'fr-FR',nl:'nl-BE'};
     widget=window.SumUpCard.mount({
       id:'pay-widget',checkoutId:payment.checkoutId,locale:language[document.documentElement.lang],country:'ES',
-      ...(location.hash === '#sumup:google-pay-demo-mode' && {
-        googlePay:{merchantId:'BCR2DN6D6KRPRAKJ',merchantName:'Chiringuito Troas Burger'}
-      }),
       onResponse(event){
         if(event==='sent'){payment.state='pending';savePayment();renderPayment();}
         if(['success','fail','error'].includes(event))verifyPayment();
       }
     });
+    if(location.hash==='#sumup:google-pay-demo-mode')mountGooglePayDemo();
   }
 
   payButton.addEventListener('click',async()=>{
