@@ -131,13 +131,17 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 #intro{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;border:0;background:#000;color:var(--cream);text-align:center}
 #intro[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
 #intro::backdrop{background:#000}
+#intro[open],#intro[open]::backdrop{animation:intro-reveal 3s ease-in-out both}
+#intro[open] #intro-logo{animation:intro-logo-reveal 3s cubic-bezier(.3,0,.2,1) both}
+@keyframes intro-reveal{0%,83%{opacity:1}100%{opacity:0}}
+@keyframes intro-logo-reveal{0%{transform:scale(.94);opacity:0}12%,80%{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:0}}
 #intro-logo{display:block;width:min(64vw,220px);margin:0 auto 18px}
 #intro-caption{margin:0;font:inherit;font-size:1.3rem;font-weight:700}
 #intro-progress{height:5px;width:min(70%,220px);margin:24px auto 0;border-radius:20px;overflow:hidden;background:#623519}
 #intro-progress span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff7435,#ffd582);transform-origin:left;transform:scaleX(0)}
-#intro[open] #intro-progress span{animation:intro-load 4s linear forwards}
+#intro[open] #intro-progress span{animation:intro-load 3s linear forwards}
 @keyframes intro-load{to{transform:scaleX(1)}}
-@media(prefers-reduced-motion:reduce){#intro[open],#intro[open] #intro-progress span{animation:none}#intro-progress span{transform:scaleX(.5)}}
+@media(prefers-reduced-motion:reduce){#intro[open],#intro[open]::backdrop,#intro[open] #intro-logo,#intro[open] #intro-progress span{animation:none}#intro-progress span{transform:scaleX(.5)}}
 #product-allergens{margin:12px 0;text-align:left}
 #product-allergens h3{margin:0;font-size:.86rem;color:#ddc1a8;font-weight:600}
 #product-allergens ul{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:4px 0 0}
@@ -331,14 +335,14 @@ var intro=$('intro');
 function languageIndex(){return Math.max(0,['es','en','fr','nl'].indexOf(document.documentElement.lang))}
 function openIntro(){
   if(new URLSearchParams(location.search).has('pago')||location.hash==='#sumup:google-pay-demo-mode')return;
-  try{if(sessionStorage.getItem('troas-intro-four-seen'))return}catch{}
+  try{if(sessionStorage.getItem('troas-intro-reveal-seen'))return}catch{}
   if(typeof intro.showModal!=='function')return;
   $('intro-logo').src=document.querySelector('.hero .logo').src;
   $('intro-progress').setAttribute('aria-label',['Cargando','Loading','Chargement','Laden'][languageIndex()]);
   $('intro-caption').textContent=['Prepárate','Get ready','Préparez-vous','Maak je klaar'][languageIndex()];
   intro.showModal();
-  try{sessionStorage.setItem('troas-intro-four-seen','1')}catch{}
-  window.setTimeout(function(){if(intro.open)intro.close()},4000);
+  try{sessionStorage.setItem('troas-intro-reveal-seen','1')}catch{}
+  window.setTimeout(function(){if(intro.open)intro.close()},3000);
 }
 window.addEventListener('DOMContentLoaded',openIntro,{once:true});
 
