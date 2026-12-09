@@ -132,10 +132,12 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 #intro::backdrop{background:#100705d9;backdrop-filter:blur(6px)}
 #intro[open]{animation:intro-in .45s ease-out both}
 #intro-logo{display:block;width:min(65%,220px);margin:0 auto 18px;filter:drop-shadow(0 0 25px #f86a2a88)}
-#intro .cart-action{max-width:290px;margin:12px auto}
-#intro-silent{background:none;border:0;color:inherit;text-decoration:underline;padding:10px;cursor:pointer;font:inherit}
+#intro-progress{height:5px;width:min(70%,220px);margin:24px auto 0;border-radius:20px;overflow:hidden;background:#623519}
+#intro-progress span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff7435,#ffd582);transform-origin:left;transform:scaleX(0)}
+#intro[open] #intro-progress span{animation:intro-load 3s linear forwards}
+@keyframes intro-load{to{transform:scaleX(1)}}
 @keyframes intro-in{from{opacity:0;transform:translateY(12px) scale(.96)}}
-@media(prefers-reduced-motion:reduce){#intro[open]{animation:none}}
+@media(prefers-reduced-motion:reduce){#intro[open],#intro[open] #intro-progress span{animation:none}#intro-progress span{transform:scaleX(.5)}}
 #product-allergens{margin:16px 0;padding:12px 14px;border:1px solid #be855f;border-radius:12px;text-align:left;background:#190c08}
 #product-allergens h3{margin:0;font-size:1.04rem;color:#ffc16b}
 #product-allergens ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0 0}
@@ -175,8 +177,7 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 
 <dialog id="intro" aria-label="Troas Burger">
 <img id="intro-logo" alt="Troas Burger">
-<button type="button" class="cart-action" id="intro-enter" autofocus>Entrar con sonido</button>
-<button type="button" id="intro-silent">Entrar sin sonido</button>
+<div id="intro-progress" role="progressbar"><span></span></div>
 </dialog>
 
 <div class="pick" id="pick" role="dialog" aria-modal="true" aria-labelledby="pT" hidden>
@@ -322,33 +323,25 @@ function playClick(){
   }).catch(function(){});
 }
 var intro=$('intro');
-var introText=[
-  ['Entrar con sonido','Entrar sin sonido'],['Enter with sound','Enter without sound'],
-  ['Entrer avec le son','Entrer sans son'],['Met geluid openen','Zonder geluid openen']
-];
 function languageIndex(){return Math.max(0,['es','en','fr','nl'].indexOf(document.documentElement.lang))}
 function openIntro(){
   if(new URLSearchParams(location.search).has('pago')||location.hash==='#sumup:google-pay-demo-mode')return;
-  try{if(sessionStorage.getItem('troas-intro-seen'))return}catch{}
+  try{if(sessionStorage.getItem('troas-intro-auto-seen'))return}catch{}
   if(typeof intro.showModal!=='function')return;
   $('intro-logo').src=document.querySelector('.hero .logo').src;
-  var labels=introText[languageIndex()];
-  $('intro-enter').textContent=labels[0];
-  $('intro-silent').textContent=labels[1];
+  $('intro-progress').setAttribute('aria-label',['Cargando','Loading','Chargement','Laden'][languageIndex()]);
   intro.showModal();
+  try{sessionStorage.setItem('troas-intro-auto-seen','1')}catch{}
+  window.setTimeout(function(){if(intro.open)intro.close()},3000);
+  playIntroSound();
 }
-intro.addEventListener('close',function(){
-  try{sessionStorage.setItem('troas-intro-seen','1')}catch{}
-  $('menuBtn').focus();
-});
-$('intro-silent').onclick=function(){intro.close()};
-$('intro-enter').onclick=function(){
-  intro.close();
+function playIntroSound(){
   try{
     var Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)return;
     audio=audio||new Audio();
     audio.resume().then(function(){
+      if(!intro.open)return;
       var length=Math.floor(audio.sampleRate*.65);
       var buffer=audio.createBuffer(1,length,audio.sampleRate), samples=buffer.getChannelData(0);
       var ember=0;
@@ -364,7 +357,7 @@ $('intro-enter').onclick=function(){
       sound.start();
     }).catch(function(){});
   }catch{}
-};
+}
 window.addEventListener('DOMContentLoaded',openIntro,{once:true});
 
 var allergenLabels=[
