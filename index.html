@@ -128,15 +128,15 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 #pay-panel[hidden],#cart-contents[hidden]{display:none}
 #pay-widget:not(:empty){background:white;color:#1a0907;border-radius:12px;padding:8px;margin:12px 0}
 #pay-start{background:#050505;color:white}
-#intro{width:min(90vw,440px);padding:36px 26px;text-align:center;color:var(--cream);background:radial-gradient(ellipse at 50% 30%,#672712,#1b0c08 68%);border:1px solid #eaa450;border-radius:26px;box-shadow:0 12px 70px #000b}
-#intro::backdrop{background:#100705d9;backdrop-filter:blur(6px)}
-#intro[open]{animation:intro-in .45s ease-out both}
-#intro-logo{display:block;width:min(65%,220px);margin:0 auto 18px;filter:drop-shadow(0 0 25px #f86a2a88)}
+#intro{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;border:0;background:#000;color:var(--cream);text-align:center}
+#intro[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#intro::backdrop{background:#000}
+#intro-logo{display:block;width:min(64vw,220px);margin:0 auto 18px}
+#intro-caption{margin:0;font:inherit;font-size:1.3rem;font-weight:700}
 #intro-progress{height:5px;width:min(70%,220px);margin:24px auto 0;border-radius:20px;overflow:hidden;background:#623519}
 #intro-progress span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff7435,#ffd582);transform-origin:left;transform:scaleX(0)}
-#intro[open] #intro-progress span{animation:intro-load 3s linear forwards}
+#intro[open] #intro-progress span{animation:intro-load 4s linear forwards}
 @keyframes intro-load{to{transform:scaleX(1)}}
-@keyframes intro-in{from{opacity:0;transform:translateY(12px) scale(.96)}}
 @media(prefers-reduced-motion:reduce){#intro[open],#intro[open] #intro-progress span{animation:none}#intro-progress span{transform:scaleX(.5)}}
 #product-allergens{margin:12px 0;text-align:left}
 #product-allergens h3{margin:0;font-size:.86rem;color:#ddc1a8;font-weight:600}
@@ -181,6 +181,7 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 
 <dialog id="intro" aria-label="Troas Burger">
 <img id="intro-logo" alt="Troas Burger">
+<p id="intro-caption">Prepárate</p>
 <div id="intro-progress" role="progressbar"><span></span></div>
 </dialog>
 
@@ -330,37 +331,14 @@ var intro=$('intro');
 function languageIndex(){return Math.max(0,['es','en','fr','nl'].indexOf(document.documentElement.lang))}
 function openIntro(){
   if(new URLSearchParams(location.search).has('pago')||location.hash==='#sumup:google-pay-demo-mode')return;
-  try{if(sessionStorage.getItem('troas-intro-auto-seen'))return}catch{}
+  try{if(sessionStorage.getItem('troas-intro-four-seen'))return}catch{}
   if(typeof intro.showModal!=='function')return;
   $('intro-logo').src=document.querySelector('.hero .logo').src;
   $('intro-progress').setAttribute('aria-label',['Cargando','Loading','Chargement','Laden'][languageIndex()]);
+  $('intro-caption').textContent=['Prepárate','Get ready','Préparez-vous','Maak je klaar'][languageIndex()];
   intro.showModal();
-  try{sessionStorage.setItem('troas-intro-auto-seen','1')}catch{}
-  window.setTimeout(function(){if(intro.open)intro.close()},3000);
-  playIntroSound();
-}
-function playIntroSound(){
-  try{
-    var Audio=window.AudioContext||window.webkitAudioContext;
-    if(!Audio)return;
-    audio=audio||new Audio();
-    audio.resume().then(function(){
-      if(!intro.open)return;
-      var length=Math.floor(audio.sampleRate*.65);
-      var buffer=audio.createBuffer(1,length,audio.sampleRate), samples=buffer.getChannelData(0);
-      var ember=0;
-      for(var i=0;i<length;i++){
-        ember=.84*ember+(Math.random()-.5)*.32;
-        var crackle=Math.random()<.005?(Math.random()-.5)*.65:0;
-        samples[i]=(ember+crackle)*Math.sin(Math.PI*i/length)**2;
-      }
-      var sound=audio.createBufferSource(), gain=audio.createGain();
-      sound.buffer=buffer;
-      gain.gain.value=.28;
-      sound.connect(gain).connect(audio.destination);
-      sound.start();
-    }).catch(function(){});
-  }catch{}
+  try{sessionStorage.setItem('troas-intro-four-seen','1')}catch{}
+  window.setTimeout(function(){if(intro.open)intro.close()},4000);
 }
 window.addEventListener('DOMContentLoaded',openIntro,{once:true});
 
