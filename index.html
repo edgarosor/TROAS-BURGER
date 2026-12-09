@@ -14,7 +14,7 @@
 <script>
 (function(){
   if(new URLSearchParams(location.search).has('pago')||location.hash==='#sumup:google-pay-demo-mode')return;
-  try{if(sessionStorage.getItem('troas-intro-two-seen'))return}catch{}
+  try{if(sessionStorage.getItem('troas-intro-progress-seen'))return}catch{}
   document.documentElement.classList.add('intro-pending');
   window.addEventListener('load',function(){document.documentElement.classList.remove('intro-pending')},{once:true});
 })();
@@ -141,10 +141,10 @@ html.intro-pending body>*{visibility:hidden}
 #intro{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;border:0;background:#000;color:var(--cream);text-align:center}
 #intro[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
 #intro::backdrop{background:#000}
-#intro[open],#intro[open]::backdrop{animation:intro-reveal 2s ease-in-out both}
-#intro[open] #intro-logo{animation:intro-logo-reveal 2s cubic-bezier(.3,0,.2,1) both}
-@keyframes intro-reveal{0%,83%{opacity:1}100%{opacity:0}}
-@keyframes intro-logo-reveal{0%{transform:scale(.94);opacity:0}12%,80%{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:0}}
+#intro[open],#intro[open]::backdrop{animation:intro-reveal .28s ease-in-out 2s both}
+#intro[open] #intro-logo{animation:intro-logo-reveal .28s cubic-bezier(.3,0,.2,1) 2s both}
+@keyframes intro-reveal{from{opacity:1}100%{opacity:0}}
+@keyframes intro-logo-reveal{from{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:0}}
 #intro-logo{display:block;width:min(64vw,220px);margin:0 auto 18px}
 #intro-caption{margin:0;font:inherit;font-size:1.3rem;font-weight:700}
 #intro-progress{height:5px;width:min(70%,220px);margin:24px auto 0;border-radius:20px;overflow:hidden;background:#623519}
@@ -345,15 +345,15 @@ var intro=$('intro');
 function languageIndex(){return Math.max(0,['es','en','fr','nl'].indexOf(document.documentElement.lang))}
 function openIntro(){
   if(new URLSearchParams(location.search).has('pago')||location.hash==='#sumup:google-pay-demo-mode')return;
-  try{if(sessionStorage.getItem('troas-intro-two-seen'))return}catch{}
+  try{if(sessionStorage.getItem('troas-intro-progress-seen'))return}catch{}
   if(typeof intro.showModal!=='function')return;
   $('intro-logo').src=document.querySelector('.hero .logo').src;
   $('intro-progress').setAttribute('aria-label',['Cargando','Loading','Chargement','Laden'][languageIndex()]);
   $('intro-caption').textContent=['Prepárate','Get ready','Préparez-vous','Maak je klaar'][languageIndex()];
   intro.showModal();
   document.documentElement.classList.remove('intro-pending');
-  try{sessionStorage.setItem('troas-intro-two-seen','1')}catch{}
-  window.setTimeout(function(){if(intro.open)intro.close()},2000);
+  try{sessionStorage.setItem('troas-intro-progress-seen','1')}catch{}
+  window.setTimeout(function(){if(intro.open)intro.close()},matchMedia('(prefers-reduced-motion: reduce)').matches?2000:2280);
 }
 window.addEventListener('DOMContentLoaded',openIntro,{once:true});
 
