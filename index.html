@@ -138,10 +138,14 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 @keyframes intro-load{to{transform:scaleX(1)}}
 @keyframes intro-in{from{opacity:0;transform:translateY(12px) scale(.96)}}
 @media(prefers-reduced-motion:reduce){#intro[open],#intro[open] #intro-progress span{animation:none}#intro-progress span{transform:scaleX(.5)}}
-#product-allergens{margin:16px 0;padding:12px 14px;border:1px solid #be855f;border-radius:12px;text-align:left;background:#190c08}
-#product-allergens h3{margin:0;font-size:1.04rem;color:#ffc16b}
-#product-allergens ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0 0}
-#product-allergens li{border:1px solid #d39265;border-radius:999px;padding:2px 9px;color:#ffe7c2;background:#412017}
+#product-allergens{margin:12px 0;text-align:left}
+#product-allergens h3{margin:0;font-size:.86rem;color:#ddc1a8;font-weight:600}
+#product-allergens ul{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:4px 0 0}
+#product-allergens ul[hidden]{display:none}
+#product-allergens li{position:relative}
+#product-allergens summary{display:grid;place-items:center;width:34px;height:34px;border:1px solid #aa806159;border-radius:50%;background:#371a1266;cursor:pointer;list-style:none;font-size:.9rem;filter:saturate(.6)}
+#product-allergens summary::-webkit-details-marker{display:none}
+#product-allergens details[open] .allergen-name{position:absolute;z-index:2;top:100%;left:0;padding:3px 8px;border-radius:5px;background:#1a0c09;color:#ffe7c2;white-space:nowrap;font-size:.9rem}
 #allergen-note{margin:8px 0 0;font-size:.95rem}
 </style></head>
 <body>
@@ -360,6 +364,7 @@ function playIntroSound(){
 }
 window.addEventListener('DOMContentLoaded',openIntro,{once:true});
 
+var allergenIcons=['🥛','🌾','🍷','🥚','🫘','🌱','🌰','🟡'];
 var allergenLabels=[
   ['Lácteos','Dairy','Lait','Melk'],
   ['Gluten','Gluten','Gluten','Gluten'],
@@ -387,7 +392,17 @@ function showAllergens(card){
   $('allergen-title').textContent=['Alérgenos','Allergens','Allergènes','Allergenen'][index];
   $('allergen-list').replaceChildren(...allergens.map(function(key){
     var chip=document.createElement('li');
-    chip.textContent=allergenLabels[key][index];
+    var details=document.createElement('details');
+    var icon=document.createElement('summary');
+    var label=allergenLabels[key][index];
+    icon.textContent=allergenIcons[key];
+    icon.setAttribute('aria-label',label);
+    icon.title=label;
+    var nameTag=document.createElement('span');
+    nameTag.className='allergen-name';
+    nameTag.textContent=label;
+    details.append(icon,nameTag);
+    chip.append(details);
     return chip;
   }));
   $('allergen-list').hidden=!allergens.length;
