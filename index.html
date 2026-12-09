@@ -128,6 +128,19 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 #pay-panel[hidden],#cart-contents[hidden]{display:none}
 #pay-widget:not(:empty){background:white;color:#1a0907;border-radius:12px;padding:8px;margin:12px 0}
 #pay-start{background:#050505;color:white}
+#intro{width:min(90vw,440px);padding:36px 26px;text-align:center;color:var(--cream);background:radial-gradient(ellipse at 50% 30%,#672712,#1b0c08 68%);border:1px solid #eaa450;border-radius:26px;box-shadow:0 12px 70px #000b}
+#intro::backdrop{background:#100705d9;backdrop-filter:blur(6px)}
+#intro[open]{animation:intro-in .45s ease-out both}
+#intro-logo{display:block;width:min(65%,220px);margin:0 auto 18px;filter:drop-shadow(0 0 25px #f86a2a88)}
+#intro .cart-action{max-width:290px;margin:12px auto}
+#intro-silent{background:none;border:0;color:inherit;text-decoration:underline;padding:10px;cursor:pointer;font:inherit}
+@keyframes intro-in{from{opacity:0;transform:translateY(12px) scale(.96)}}
+@media(prefers-reduced-motion:reduce){#intro[open]{animation:none}}
+#product-allergens{margin:16px 0;padding:12px 14px;border:1px solid #be855f;border-radius:12px;text-align:left;background:#190c08}
+#product-allergens h3{margin:0;font-size:1.04rem;color:#ffc16b}
+#product-allergens ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0 0}
+#product-allergens li{border:1px solid #d39265;border-radius:999px;padding:2px 9px;color:#ffe7c2;background:#412017}
+#allergen-note{margin:8px 0 0;font-size:.95rem}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -159,6 +172,12 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 <div class="rise" style="--i:4;text-align:center"><button type="button" class="app" id="appBtn"><img id="appIco" alt="" width="28" height="28"><span>Descargar app</span><svg class="s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dl"/></svg></button></div>
 <div class="greek" aria-hidden="true"></div>
 </main>
+
+<dialog id="intro" aria-label="Troas Burger">
+<img id="intro-logo" alt="Troas Burger">
+<button type="button" class="cart-action" id="intro-enter" autofocus>Entrar con sonido</button>
+<button type="button" id="intro-silent">Entrar sin sonido</button>
+</dialog>
 
 <div class="pick" id="pick" role="dialog" aria-modal="true" aria-labelledby="pT" hidden>
 <div class="pbox"><button type="button" class="x" id="pX" aria-label="Cerrar">&times;</button>
@@ -213,6 +232,11 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 <h2 id="product-name"></h2>
 <p id="product-details"></p>
 <div class="prs" id="product-price"></div>
+<section id="product-allergens" aria-labelledby="allergen-title">
+<h3 id="allergen-title">Alérgenos</h3>
+<ul id="allergen-list"></ul>
+<p id="allergen-note" hidden></p>
+</section>
 <div id="cart-variant" hidden><label id="cart-option-label" for="cart-options">Elige una opción</label><select id="cart-options"></select></div>
 <button type="button" class="cart-action" id="cart-add">Añadir al carrito</button>
 </form>
@@ -297,9 +321,99 @@ function playClick(){
     tone.stop(now+.11);
   }).catch(function(){});
 }
+var intro=$('intro');
+var introText=[
+  ['Entrar con sonido','Entrar sin sonido'],['Enter with sound','Enter without sound'],
+  ['Entrer avec le son','Entrer sans son'],['Met geluid openen','Zonder geluid openen']
+];
+function languageIndex(){return Math.max(0,['es','en','fr','nl'].indexOf(document.documentElement.lang))}
+function openIntro(){
+  if(new URLSearchParams(location.search).has('pago')||location.hash==='#sumup:google-pay-demo-mode')return;
+  try{if(sessionStorage.getItem('troas-intro-seen'))return}catch{}
+  if(typeof intro.showModal!=='function')return;
+  $('intro-logo').src=document.querySelector('.hero .logo').src;
+  var labels=introText[languageIndex()];
+  $('intro-enter').textContent=labels[0];
+  $('intro-silent').textContent=labels[1];
+  intro.showModal();
+}
+intro.addEventListener('close',function(){
+  try{sessionStorage.setItem('troas-intro-seen','1')}catch{}
+  $('menuBtn').focus();
+});
+$('intro-silent').onclick=function(){intro.close()};
+$('intro-enter').onclick=function(){
+  intro.close();
+  try{
+    var Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return;
+    audio=audio||new Audio();
+    audio.resume().then(function(){
+      var length=Math.floor(audio.sampleRate*.65);
+      var buffer=audio.createBuffer(1,length,audio.sampleRate), samples=buffer.getChannelData(0);
+      var ember=0;
+      for(var i=0;i<length;i++){
+        ember=.84*ember+(Math.random()-.5)*.32;
+        var crackle=Math.random()<.005?(Math.random()-.5)*.65:0;
+        samples[i]=(ember+crackle)*Math.sin(Math.PI*i/length)**2;
+      }
+      var sound=audio.createBufferSource(), gain=audio.createGain();
+      sound.buffer=buffer;
+      gain.gain.value=.28;
+      sound.connect(gain).connect(audio.destination);
+      sound.start();
+    }).catch(function(){});
+  }catch{}
+};
+window.addEventListener('DOMContentLoaded',openIntro,{once:true});
+
+var allergenLabels=[
+  ['Lácteos','Dairy','Lait','Melk'],
+  ['Gluten','Gluten','Gluten','Gluten'],
+  ['Sulfitos','Sulphites','Sulfites','Sulfieten'],
+  ['Huevos','Eggs','Œufs','Eieren'],
+  ['Soja','Soy','Soja','Soja'],
+  ['Sésamo','Sesame','Sésame','Sesam'],
+  ['Frutos de cáscara','Tree nuts','Fruits à coque','Noten'],
+  ['Mostaza','Mustard','Moutarde','Mosterd']
+];
+var burgerAllergens=[0,1,2,3];
+var declaredAllergens={
+  'Lopi Ternera':burgerAllergens,'Lopi Pollo':burgerAllergens,'Falcón Burger':burgerAllergens,
+  'Press Banca':[...burgerAllergens,7],'Chulito Burger':burgerAllergens,
+  'Troas Burger':[...burgerAllergens,4],
+  'Hot dog':[1,3,0,4,5,6,7],
+  'Tequeños a la brasa':[0,1,3,7,4]
+};
+for(var allergenCard of document.querySelectorAll('.item')){
+  allergenCard.dataset.allergenProduct=allergenCard.querySelector('strong').textContent;
+}
+function showAllergens(card){
+  var index=languageIndex(), name=card.dataset.allergenProduct;
+  var allergens=Object.hasOwn(declaredAllergens,name)?declaredAllergens[name]:[];
+  $('allergen-title').textContent=['Alérgenos','Allergens','Allergènes','Allergenen'][index];
+  $('allergen-list').replaceChildren(...allergens.map(function(key){
+    var chip=document.createElement('li');
+    chip.textContent=allergenLabels[key][index];
+    return chip;
+  }));
+  $('allergen-list').hidden=!allergens.length;
+  var note=$('allergen-note');
+  note.hidden=Boolean(allergens.length)&&name!=='Press Banca';
+  note.textContent=name==='Press Banca'?
+    ['La descripción indica mostaza de Dijon. Consulta con el local para confirmar la lista completa.',
+     'The description lists Dijon mustard. Ask the restaurant to confirm the full list.',
+     'La description mentionne de la moutarde de Dijon. Demandez au restaurant de confirmer la liste complète.',
+     'De beschrijving vermeldt Dijonmosterd. Vraag het restaurant om de volledige lijst te bevestigen.'][index]:
+    ['Información pendiente de confirmar. Consulta con el local antes de pedir.',
+     'Allergen information is awaiting confirmation. Please ask the restaurant before ordering.',
+     'Informations à confirmer. Renseignez-vous auprès du restaurant avant de commander.',
+     'Allergeneninformatie moet nog worden bevestigd. Vraag het restaurant voordat je bestelt.'][index];
+}
 m.addEventListener('click',function(event){
   var card=event.target.closest('.item');
   if(!card)return;
+  showAllergens(card);
   $('product-name').textContent=card.querySelector('strong').textContent;
   $('product-details').textContent=card.dataset.details;
   $('product-price').replaceChildren(...Array.from(card.querySelectorAll('.pr'),function(price){return price.cloneNode(true)}));
@@ -316,7 +430,7 @@ m.addEventListener('click',function(event){
   }
 });
 document.addEventListener('click',function(event){
-  if(!event.target.closest('button'))return;
+  if(!event.target.closest('button')||event.target.closest('#intro'))return;
   try{playClick()}catch(error){/* The controls also work without audio. */}
 },true);
 var cards=document.querySelectorAll('.item');
