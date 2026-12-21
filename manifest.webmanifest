@@ -2,8 +2,8 @@
  "name": "Troas Burger",
  "short_name": "Troas Burger",
  "description": "Troas Burger · San Juan de los Terreros",
- "start_url": "./",
- "scope": "./",
+ "start_url": "/",
+ "scope": "/",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#120907",
@@ -28,5 +28,6 @@
    "type": "image/png",
    "purpose": "maskable"
   }
- ]
+ ],
+ "id": "/"
 }
