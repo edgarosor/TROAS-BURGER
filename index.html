@@ -128,6 +128,7 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 .cart-qty{display:flex;align-items:center;gap:8px}
 .cart-qty button{width:34px;height:34px;border:1px solid var(--cream);border-radius:50%;background:var(--red);font-size:1.2rem}
 #cart-total{font-weight:700}
+#customer-field{display:grid;gap:6px;margin:12px 0;font-size:1.04rem}#customer-name{width:100%;padding:11px 12px;color:var(--cream);background:#190a08;border:1px solid #aa7450;border-radius:10px;font:inherit}#customer-name:invalid{outline-offset:3px}
 #cart-method{margin:12px 0;padding:8px 12px;border:1px solid #aa7450;border-radius:10px}
 #cart-method label{display:block;padding:5px 0;font-size:1.05rem}
 #cart-method input{accent-color:var(--gold);margin-right:7px}
@@ -314,6 +315,7 @@ html.intro-pending body>*{visibility:hidden}
 <h2 id="cart-title">Carrito</h2>
 <div id="cart-contents"><p id="cart-empty">Tu carrito está vacío</p>
 <ul id="cart-items"></ul>
+<label id="customer-field" hidden><span id="customer-label">Nombre del cliente</span><input id="customer-name" type="text" autocomplete="name" maxlength="80" required></label>
 <fieldset id="cart-method" hidden>
 <legend id="cart-method-title">Cómo quieres recibir el pedido</legend>
 <label><input type="radio" name="cart-method" value="pickup" checked><span id="cart-pickup-label">Recogida · Gratis</span></label>
@@ -557,6 +559,9 @@ function animateCartButton(button){
   };
   const deliveryFee=299;
   const method=document.getElementById('cart-method');
+  const customerField=document.getElementById('customer-field'),customerName=document.getElementById('customer-name'),customerLabel=document.getElementById('customer-label');
+  const customerCopy={es:['Nombre del cliente','Introduce tu nombre'],en:['Customer name','Enter your name'],fr:['Nom du client','Saisissez votre nom'],nl:['Naam van de klant','Voer je naam in']};
+  function customerValid(){customerName.value=customerName.value.trim();if(!customerName.value){customerName.reportValidity();return false;}return true;}
   const methodCopy={
     es:['Cómo quieres recibir el pedido','Recogida · Gratis','Reparto a domicilio'],
     en:['How would you like to get your order?','Pickup · Free','Delivery'],
@@ -677,6 +682,7 @@ function animateCartButton(button){
     if(paid){
       const result=payment.result;
       const lines=['Hola, Troas Burger. Este pedido está PAGADO:',''];
+      if(result.customerName)lines.push('Cliente: '+result.customerName,'');
       for(const row of result.items)lines.push(row.quantity+' × '+row.name+' — '+money(row.cents*row.quantity,'es-ES'));
       lines.push('',result.method==='delivery'?'Reparto a domicilio — '+money(result.fee,'es-ES'):'Recogida en el local — gratis',
         'Total pagado: '+money(result.amount,'es-ES'),'Referencia de pago: '+result.reference);
@@ -765,9 +771,9 @@ function animateCartButton(button){
   }
 
   payButton.addEventListener('click',async()=>{
-    if(creating||payment||!items.size)return;
+    if(creating||payment||!items.size||!customerValid())return;
     creating=true;
-    const order={action:'create',items:[...items],method:method.querySelector('input:checked').value,attempt:crypto.randomUUID()};
+    const order={action:'create',customerName:customerName.value,items:[...items],method:method.querySelector('input:checked').value,attempt:crypto.randomUUID()};
     const expectedAmount=order.items.reduce((sum,[key,qty])=>sum+catalog.get(key).cents*qty,
       order.method==='delivery'?deliveryFee:0);
     const hasNewItem=order.items.some(([key])=>catalog.get(key).card.hasAttribute('data-new-menu-item'));
@@ -792,6 +798,7 @@ function animateCartButton(button){
     if(creating||checking)return;
     if(payment.state==='paid'){
       items.clear();
+      customerName.value='';
       try{localStorage.removeItem(storageKey)}catch{}
     }
     unmountWidget();
@@ -844,6 +851,9 @@ function animateCartButton(button){
     send.textContent=order;
     let cents=0;
     const message=['Hola, Troas Burger. Quiero hacer este pedido:',''];
+    customerField.hidden=!items.size;
+    const customerText=customerCopy[document.documentElement.lang]||customerCopy.es;customerLabel.textContent=customerText[0];customerName.placeholder=customerText[1];
+    if(customerName.value.trim())message.push('Cliente: '+customerName.value.trim(),'');
     list.replaceChildren();
     for(const [key,qty] of items){
       const entry=catalog.get(key);
@@ -943,6 +953,8 @@ function animateCartButton(button){
     status.textContent=labels()[9]+'. '+openButton.textContent;
   });
   method.addEventListener('change',render);
+  customerName.addEventListener('input',render);
+  send.addEventListener('click',event=>{if(!customerValid())event.preventDefault()});
   document.addEventListener('troas-languagechange',render);
   render();
 })();
