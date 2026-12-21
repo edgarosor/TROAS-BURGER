@@ -178,7 +178,7 @@ html.intro-pending body>*{visibility:hidden}
 .carousel-image{background:none;border:0;padding:0;width:100%;height:clamp(210px,60vw,390px);display:grid;place-items:center;cursor:pointer;transform:scale(.76);opacity:.78;will-change:transform,opacity}
 .carousel-image img{width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 16px 16px #0009)}
 .carousel-detail{max-width:560px;margin:0 auto;padding:0 14px;min-height:200px}
-.new-burger-tag{position:absolute;top:8px;left:8px;z-index:1;background:var(--gold);color:var(--ink);border-radius:999px;padding:4px 8px;font-size:.75rem;font-weight:800;letter-spacing:.04em}.carousel-allergens{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:5px auto 10px}.carousel-allergens .allergen-icon{display:inline-block;width:26px;height:26px;flex-shrink:0}.carousel-allergen-note{font-size:.77rem;color:#ddc1a8}
+.new-burger-tag{position:absolute;top:9px;right:9px;z-index:1;background:var(--gold);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:.9rem;font-weight:800;letter-spacing:.04em}.carousel-image{position:relative}.carousel-new-tag{position:absolute;top:10%;right:2%;z-index:2;background:var(--gold);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:clamp(.95rem,4vw,1.22rem);font-weight:800;letter-spacing:.045em;box-shadow:0 3px 12px #0007;line-height:1.15}.carousel-allergens{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:5px auto 10px}.carousel-allergens .allergen-icon{display:inline-block;width:26px;height:26px;flex-shrink:0}.carousel-allergen-note{font-size:.77rem;color:#ddc1a8}
 .carousel-bestseller{display:inline-block;margin:0 0 6px;padding:4px 11px;background:var(--gold);color:var(--ink);font-weight:800;font-size:.8rem;border-radius:999px;text-transform:uppercase;letter-spacing:.045em}
 .carousel-detail h3{margin:0 0 4px;color:var(--cream);font:clamp(1.6rem,6vw,2.4rem)/1.12 'Alfa Slab One',Georgia,serif}
 .carousel-price{font-size:clamp(1.85rem,7vw,2.65rem);font-weight:800;color:var(--gold);line-height:1.2}
@@ -443,7 +443,8 @@ var declaredAllergens={
   'Troas Burger':[...burgerAllergens,4],
   'La Desmechada':[0,1],
   'Hot dog':[1,3,0,4,5,6,7],
-  'Tequeños a la brasa':[0,1,3,7,4]
+  'Tequeños a la brasa':[0,1,3,7,4],
+  'Tequeños fritos':[0,1,3,7,4]
 };
 for(var allergenCard of document.querySelectorAll('.item')){
   allergenCard.dataset.allergenProduct=allergenCard.querySelector('strong').textContent;
@@ -1517,8 +1518,7 @@ function animateCartButton(button){
     const prices=[...card.querySelectorAll('.pr')].map(price=>price.textContent.trim());
     const h=document.createElement('h3');h.textContent=name;
     const badge=document.createElement('span');badge.className='carousel-bestseller';
-    const isNew=card.dataset.featured==='0';
-    const badgeText=isNew?{es:'NUEVA',en:'NEW',fr:'NOUVEAU',nl:'NIEUW'}:{es:'Más vendida',en:'Best seller',fr:'La plus vendue',nl:'Meest verkocht'};
+    const badgeText={es:'Más vendida',en:'Best seller',fr:'La plus vendue',nl:'Meest verkocht'};
     badge.textContent=badgeText[document.documentElement.lang]||badgeText.es;
     const options=document.createElement('div');options.className='carousel-options'+(prices.length>1?' multi':'');
     prices.forEach((value,optionIndex)=>{
@@ -1543,11 +1543,9 @@ function animateCartButton(button){
       row.append(price,button);options.append(row);
     });
     const description=document.createElement('p');description.className='carousel-description';description.textContent=card.dataset.details;
-    const nodes=[...(isNew||card.dataset.featured==='3'?[badge]:[]),h,options,description];
-    if(isNew){
-      const allergens=document.createElement('div');allergens.className='carousel-allergens';
-      document.dispatchEvent(new CustomEvent('troas-featured-allergens',{detail:{card,target:allergens}}));nodes.push(allergens);
-    }
+    const nodes=[...(card.dataset.featured==='3'?[badge]:[]),h,options,description];
+    const allergens=document.createElement('div');allergens.className='carousel-allergens';
+    document.dispatchEvent(new CustomEvent('troas-featured-allergens',{detail:{card,target:allergens}}));nodes.push(allergens);
     detail.replaceChildren(...nodes);
     document.getElementById('carousel-status').textContent='';
   }
@@ -1581,6 +1579,9 @@ function animateCartButton(button){
       const image=document.createElement('button');image.type='button';image.className='carousel-image';image.setAttribute('aria-label',name);
       if(position<count||position>=count*2)image.tabIndex=-1;
       const img=card.querySelector('img').cloneNode();img.loading='eager';image.append(img);
+      if(card.dataset.featured==='0'){
+        const tag=document.createElement('span');tag.className='carousel-new-tag';tag.textContent=({es:'NUEVA',en:'NEW',fr:'NOUVEAU',nl:'NIEUW'})[document.documentElement.lang]||'NUEVA';image.append(tag);
+      }
       image.addEventListener('click',()=>{stopAuto();if(position===active)card.click();else go(position)});
       article.append(image);track.append(article);
     }
