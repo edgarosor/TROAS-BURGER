@@ -178,7 +178,7 @@ html.intro-pending body>*{visibility:hidden}
 .carousel-image{background:none;border:0;padding:0;width:100%;height:clamp(210px,60vw,390px);display:grid;place-items:center;cursor:pointer;transform:scale(.76);opacity:.78;will-change:transform,opacity}
 .carousel-image img{width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 16px 16px #0009)}
 .carousel-detail{max-width:560px;margin:0 auto;padding:0 14px;min-height:200px}
-.new-burger-tag{position:absolute;top:9px;right:9px;z-index:1;background:var(--gold);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:.9rem;font-weight:800;letter-spacing:.04em}.carousel-image{position:relative}.carousel-new-tag{position:absolute;top:10%;right:2%;z-index:2;background:var(--gold);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:clamp(.95rem,4vw,1.22rem);font-weight:800;letter-spacing:.045em;box-shadow:0 3px 12px #0007;line-height:1.15}.carousel-allergens{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:5px auto 10px}.carousel-allergens .allergen-icon{display:inline-block;width:26px;height:26px;flex-shrink:0}.carousel-allergen-note{font-size:.77rem;color:#ddc1a8}
+.new-burger-tag{position:absolute;top:9px;right:9px;z-index:1;background:var(--gold);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:.9rem;font-weight:800;letter-spacing:.04em}.carousel-image{position:relative}.carousel-new-tag{position:absolute;top:10%;right:2%;z-index:2;background:var(--gold);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:clamp(.95rem,4vw,1.22rem);font-weight:800;letter-spacing:.045em;box-shadow:0 3px 12px #0007;line-height:1.15}.grid-allergens{display:flex;align-items:center;flex-wrap:wrap;gap:0;min-height:23px;margin:0 -2px}.grid-allergens .allergen-icon{display:inline-block;width:26px;height:26px;flex-shrink:0;transform:scale(.88)}.grid-allergen-note{display:block;width:100%;font-size:.77rem;line-height:1.2;color:#dec4ac;margin-top:3px}.carousel-allergens{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:5px auto 10px}.carousel-allergens .allergen-icon{display:inline-block;width:26px;height:26px;flex-shrink:0}.carousel-allergen-note{font-size:.77rem;color:#ddc1a8}
 .carousel-bestseller{display:inline-block;margin:0 0 6px;padding:4px 11px;background:var(--gold);color:var(--ink);font-weight:800;font-size:.8rem;border-radius:999px;text-transform:uppercase;letter-spacing:.045em}
 .carousel-detail h3{margin:0 0 4px;color:var(--cream);font:clamp(1.6rem,6vw,2.4rem)/1.12 'Alfa Slab One',Georgia,serif}
 .carousel-price{font-size:clamp(1.85rem,7vw,2.65rem);font-weight:800;color:var(--gold);line-height:1.2}
@@ -444,11 +444,45 @@ var declaredAllergens={
   'La Desmechada':[0,1],
   'Hot dog':[1,3,0,4,5,6,7],
   'Tequeños a la brasa':[0,1,3,7,4],
-  'Tequeños fritos':[0,1,3,7,4]
+  'Tequeños fritos':[0,1,3,7,4],
+  'Patatas gajo fritas':[0],
+  'Enrollado de Ternera a la Brasa':[1], 'Enrollado de Pollo a la Brasa':[1], 'Enrollado Mixto a la Brasa':[1],
+  'Coca-Cola':[], 'Coca-Cola Zero':[], 'Fanta Naranja':[], 'Nestea Maracuyá':[], 'Nestea Limón':[], 'Agua pequeña':[]
 };
+var packagedDrinks=new Set(['Coca-Cola','Coca-Cola Zero','Fanta Naranja','Nestea Maracuyá','Nestea Limón','Agua pequeña']);
+var partialAllergens={
+  'Patatas gajo fritas':['Lácteos en variante con queso. Consulta otros ingredientes y fritura.','Dairy in the cheese option. Ask about other ingredients and frying.','Lait dans la variante au fromage. Consultez les autres ingrédients et la friture.','Melk in de kaasvariant. Vraag naar overige ingrediënten en frituur.'],
+  'Patatas francesas':['Consulta el aceite de fritura y posibles trazas.','Ask about frying oil and possible traces.','Renseignez-vous sur l’huile de friture et les traces possibles.','Vraag naar frituurolie en mogelijke sporen.'],
+  'Enrollado de Ternera a la Brasa':['Gluten de la tortilla. Consulta salsas y posibles trazas.','Gluten in the wrap. Ask about sauces and possible traces.','Gluten dans la tortilla. Consultez les sauces et traces possibles.','Gluten in de tortilla. Vraag naar sauzen en mogelijke sporen.'],
+  'Enrollado de Pollo a la Brasa':['Gluten de la tortilla. Consulta salsas y posibles trazas.','Gluten in the wrap. Ask about sauces and possible traces.','Gluten dans la tortilla. Consultez les sauces et traces possibles.','Gluten in de tortilla. Vraag naar sauzen en mogelijke sporen.'],
+  'Enrollado Mixto a la Brasa':['Gluten de la tortilla. Consulta salsas y posibles trazas.','Gluten in the wrap. Ask about sauces and possible traces.','Gluten dans la tortilla. Consultez les sauces et traces possibles.','Gluten in de tortilla. Vraag naar sauzen en mogelijke sporen.']
+};
+function compactAllergenIcon(key,index){
+  var icon=document.createElement('span'),label=allergenLabels[key][index];
+  icon.className='allergen-icon';icon.setAttribute('role','img');icon.setAttribute('aria-label',label);icon.title=label;
+  var [x,y]=allergenIcons[key];icon.style.backgroundPosition=((20-x)*.65)+'px '+((20-y)*.65)+'px';return icon;
+}
+function renderGridAllergens(){
+  var index=languageIndex();
+  for(var card of document.querySelectorAll('.item')){
+    var name=card.dataset.allergenProduct,allergens=declaredAllergens[name]||[];
+    var row=card.querySelector('.grid-allergens');
+    if(!row){row=document.createElement('span');row.className='grid-allergens';card.querySelector('.tx').append(row);}
+    row.replaceChildren(...allergens.map(function(key){return compactAllergenIcon(key,index)}));
+    var noteText='';
+    if(packagedDrinks.has(name))noteText=['Sin alérgenos declarados · consulta el envase','No declared allergens · check packaging','Aucun allergène déclaré · voir emballage','Geen vermelde allergenen · zie verpakking'][index];
+    else if(name==='Patatas gajo fritas')noteText=['Lácteos solo con queso · consultar','Dairy in cheese option · ask','Lait avec fromage · consulter','Melk bij kaas · navragen'][index];
+    else if(name==='Patatas francesas')noteText=['Consultar fritura y trazas','Ask about frying and traces','Consulter friture et traces','Vraag naar frituur en sporen'][index];
+    else if(name.startsWith('Enrollado'))noteText=['Salsas y trazas: consultar','Ask about sauces and traces','Sauces et traces : consulter','Vraag naar sauzen en sporen'][index];
+    else if(!allergens.length)noteText=['Consultar alérgenos','Ask about allergens','Consulter les allergènes','Vraag naar allergenen'][index];
+    if(noteText){var note=document.createElement('span');note.className='grid-allergen-note';note.textContent=noteText;row.append(note);}
+  }
+}
 for(var allergenCard of document.querySelectorAll('.item')){
   allergenCard.dataset.allergenProduct=allergenCard.querySelector('strong').textContent;
 }
+renderGridAllergens();
+document.addEventListener('troas-languagechange',renderGridAllergens);
 function showAllergens(card){
   var index=languageIndex(), name=card.dataset.allergenProduct;
   var allergens=Object.hasOwn(declaredAllergens,name)?declaredAllergens[name]:[];
@@ -475,8 +509,8 @@ function showAllergens(card){
   }));
   $('allergen-list').hidden=!allergens.length;
   var note=$('allergen-note');
-  note.hidden=Boolean(allergens.length)&&name!=='Press Banca'&&name!=='La Desmechada';
-  note.textContent=name==='La Desmechada'?
+  note.hidden=Boolean(allergens.length)&&name!=='Press Banca'&&name!=='La Desmechada'&&!partialAllergens[name];
+  note.textContent=packagedDrinks.has(name)?['Sin alérgenos declarados en la información del producto. Comprueba el envase.','No allergens declared in the product information. Check the packaging.','Aucun allergène déclaré dans les informations produit. Vérifiez l’emballage.','Geen allergenen vermeld in de productinformatie. Controleer de verpakking.'][index]:partialAllergens[name]?partialAllergens[name][index]:name==='La Desmechada'?
     ['Gluten y lácteos del pan. Consulta posibles trazas con el local.',
      'Gluten and dairy in the bun. Ask the restaurant about possible traces.',
      'Gluten et lait dans le pain. Renseignez-vous sur les traces possibles.',
@@ -493,11 +527,7 @@ function showAllergens(card){
 document.addEventListener('troas-featured-allergens',function(event){
   var index=languageIndex(),card=event.detail.card,target=event.detail.target;
   var allergens=declaredAllergens[card.dataset.allergenProduct]||[];
-  for(var key of allergens){
-    var icon=document.createElement('span'),label=allergenLabels[key][index];
-    icon.className='allergen-icon';icon.setAttribute('role','img');icon.setAttribute('aria-label',label);icon.title=label;
-    var [x,y]=allergenIcons[key];icon.style.backgroundPosition=((20-x)*.65)+'px '+((20-y)*.65)+'px';target.append(icon);
-  }
+  for(var key of allergens)target.append(compactAllergenIcon(key,index));
   var note=document.createElement('span');note.className='carousel-allergen-note';
   note.textContent=['Consulta posibles trazas con el local.','Ask the restaurant about possible traces.','Renseignez-vous sur les traces possibles.','Vraag naar mogelijke sporen.'][index];target.append(note);
 });
