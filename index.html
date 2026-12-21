@@ -71,8 +71,8 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 .back{margin-top:16px;border:0;background:none;font-size:1.15rem;font-weight:700;text-decoration:underline}
 .carta{position:fixed;inset:0;z-index:20;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse 90% 35% at 50% 0,var(--bg2),var(--bg) 70%);padding:0 14px calc(24px + env(safe-area-inset-bottom,0px))}
 .cin{max-width:1040px;margin:0 auto}
-.carta.is-revealing{animation:menu-circle-in .72s cubic-bezier(.42,0,.24,1) both}
-@keyframes menu-circle-in{from{clip-path:circle(0% at var(--open-x,50%) var(--open-y,50%))}to{clip-path:circle(var(--open-r,150%) at var(--open-x,50%) var(--open-y,50%))}}
+.carta.is-preparing{visibility:hidden}
+.menu-transition-circle{position:fixed;z-index:26;pointer-events:none;border-radius:50%;background:radial-gradient(circle,var(--bg2),var(--bg) 75%);box-shadow:0 0 0 1px var(--red);will-change:transform,opacity;transform-origin:center;contain:strict}
 .chead{position:sticky;top:0;z-index:3;padding:calc(12px + env(safe-area-inset-top,0px)) 0 10px;background:var(--bg)}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .hrow h2{margin:0;font-family:'Alfa Slab One',Georgia,serif;font-weight:400;font-size:clamp(1.5rem,6vw,2.4rem)}
@@ -348,23 +348,45 @@ html.intro-pending body>*{visibility:hidden}
 var $=function(i){return document.getElementById(i)},b=$('menuBtn'),p=$('pick'),m=$('carta');
 function sync(){document.documentElement.style.overflow=(p.hidden&&m.hidden&&p4.hidden)?'':'hidden'}
 function set(e,on){e.hidden=!on;sync()}
-function openCarta(){
-  var rect=b.getBoundingClientRect();
-  m.style.setProperty('--open-x',(rect.left+rect.width/2)+'px');
-  m.style.setProperty('--open-y',(rect.top+rect.height/2)+'px');
-  var x=rect.left+rect.width/2,y=rect.top+rect.height/2;
-  m.style.setProperty('--open-r',(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+12)+'px');
-  m.classList.remove('is-revealing');
+var openingCarta=false;
+function prepareCarta(){
   set(m,true);activateTab($('t-f'));document.dispatchEvent(new Event('troas-carousel-open'));m.scrollTop=0;
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void m.offsetWidth;m.classList.add('is-revealing')}
-  $('cX').focus({preventScroll:true});
 }
-m.addEventListener('animationend',function(event){if(event.target===m&&event.animationName==='menu-circle-in')m.classList.remove('is-revealing')});
+function openCarta(event){
+  if(openingCarta||!m.hidden)return;
+  var source=(event&&event.currentTarget)||b;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||typeof source.animate!=='function'){
+    set(p,false);prepareCarta();$('cX').focus({preventScroll:true});return;
+  }
+  openingCarta=true;
+  var rect=source.getBoundingClientRect();
+  var x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+  var radius=Math.max(1,Math.hypot(rect.width,rect.height)/2+4);
+  var finalRadius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+20;
+  var circle=document.createElement('div');
+  circle.className='menu-transition-circle';circle.setAttribute('aria-hidden','true');
+  Object.assign(circle.style,{left:(x-radius)+'px',top:(y-radius)+'px',width:(radius*2)+'px',height:(radius*2)+'px'});
+  document.body.appendChild(circle);
+  var expansion=circle.animate([
+    {transform:'scale(1)'},
+    {transform:'scale('+finalRadius/radius+')'}
+  ],{duration:590,easing:'cubic-bezier(.32,.08,.23,1)',fill:'forwards'});
+  circle.animate([{opacity:0},{opacity:1}],{duration:80,fill:'forwards'});
+  m.classList.add('is-preparing');
+  prepareCarta();
+  expansion.finished.then(function(){
+    set(p,false);m.classList.remove('is-preparing');
+    return circle.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'}).finished;
+  }).finally(function(){
+    circle.remove();m.classList.remove('is-preparing');openingCarta=false;
+    if(!m.hidden)$('cX').focus({preventScroll:true});
+  });
+}
 b.onclick=openCarta;
 function closeChooser(){set(p,false);b.focus()}
 $('pX').onclick=closeChooser;
 p.onclick=function(event){if(event.target===p)closeChooser()};
-$('pCarta').onclick=$('pOrder').onclick=function(){set(p,false);openCarta()};
+$('pCarta').onclick=$('pOrder').onclick=openCarta;
 $('cX').onclick=function(){set(m,false);b.focus()};
 addEventListener('keydown',function(e){if(e.key!=='Escape'||$('product').open||$('cart').open)return;if(!p4.hidden)set(p4,false);else if(!p.hidden)closeChooser();else if(!m.hidden){set(m,false);b.focus()}});
 var tabs=Array.from(document.querySelectorAll('.tab'));
@@ -585,7 +607,7 @@ function size(){W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;x.
 function mk(t){return{x:Math.random()*W,y:t?Math.random()*H:H+10,r:Math.random()*2.4+.6,v:Math.random()*1.55+.45,s:Math.random()*6.28,a:Math.random()*.7+.3}}
 size();addEventListener('resize',size);
 for(var i=0;i<(W<600?105:145);i++)P.push(mk(true));
-function draw(){x.clearRect(0,0,W,H);
+function draw(){if(!m.hidden||openingCarta){if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(draw);return}x.clearRect(0,0,W,H);
 P.forEach(function(q,i){q.y-=q.v;q.s+=.02;q.x+=Math.sin(q.s)*.85;q.a-=.0013;if(q.y<-10||q.a<=0)P[i]=mk(false);
 x.beginPath();x.fillStyle='rgba(255,'+(110+q.r*30|0)+',30,'+q.a+')';x.shadowColor='#ff7a1a';x.shadowBlur=8;x.ellipse(q.x,q.y,q.r*.58,q.r*1.2,q.s,0,6.283);x.fill()});
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(draw)}
