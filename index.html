@@ -173,6 +173,7 @@ html.intro-pending body>*{visibility:hidden}
 .carousel-preview{width:min(100%,900px);margin:0 auto;text-align:center;position:relative;isolation:isolate;z-index:0}
 .carousel-top{display:none}
 .carousel-track{display:flex;align-items:center;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;padding-inline:calc((100% - var(--slide))/2);--slide:min(63vw,460px);position:relative;isolation:isolate;z-index:0}
+@media(max-width:720px){.carousel-track{width:calc(100% + 28px);margin-inline:-14px;padding-inline:calc((100% + 28px - var(--slide))/2)}}
 .carousel-track::-webkit-scrollbar{display:none}
 .carousel-card{flex:0 0 var(--slide);scroll-snap-align:center;min-width:0;display:grid;place-items:center;position:relative}
 .carousel-image{background:none;border:0;padding:0;width:100%;height:clamp(210px,60vw,390px);display:grid;place-items:center;cursor:pointer;transform:scale(.76);opacity:.78;will-change:transform,opacity}
