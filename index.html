@@ -71,6 +71,8 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 .back{margin-top:16px;border:0;background:none;font-size:1.15rem;font-weight:700;text-decoration:underline}
 .carta{position:fixed;inset:0;z-index:20;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse 90% 35% at 50% 0,var(--bg2),var(--bg) 70%);padding:0 14px calc(24px + env(safe-area-inset-bottom,0px))}
 .cin{max-width:1040px;margin:0 auto}
+.carta.is-revealing{animation:menu-circle-in .72s cubic-bezier(.42,0,.24,1) both}
+@keyframes menu-circle-in{from{clip-path:circle(0% at var(--open-x,50%) var(--open-y,50%))}to{clip-path:circle(var(--open-r,150%) at var(--open-x,50%) var(--open-y,50%))}}
 .chead{position:sticky;top:0;z-index:3;padding:calc(12px + env(safe-area-inset-top,0px)) 0 10px;background:var(--bg)}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .hrow h2{margin:0;font-family:'Alfa Slab One',Georgia,serif;font-weight:400;font-size:clamp(1.5rem,6vw,2.4rem)}
@@ -144,15 +146,15 @@ html.intro-pending body>*{visibility:hidden}
 #intro{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;box-sizing:border-box;border:0;background:#000;color:var(--cream);text-align:center}
 #intro[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
 #intro::backdrop{background:#000}
-#intro[open],#intro[open]::backdrop{animation:intro-reveal .28s ease-in-out 2s both}
-#intro[open] #intro-logo{animation:intro-logo-reveal .28s cubic-bezier(.3,0,.2,1) 2s both}
-@keyframes intro-reveal{from{opacity:1}100%{opacity:0}}
-@keyframes intro-logo-reveal{from{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:0}}
+#intro[open]{animation:intro-reveal .4s cubic-bezier(.45,0,.2,1) 2.6s both}#intro[open]::backdrop{animation:intro-backdrop .4s ease-out 2.6s both}
+#intro[open] #intro-logo{animation:intro-logo-reveal .4s cubic-bezier(.3,0,.2,1) 2.6s both}
+@keyframes intro-reveal{from{clip-path:circle(150% at 50% 50%);opacity:1}to{clip-path:circle(0% at 50% 50%);opacity:0}}@keyframes intro-backdrop{from{opacity:1}to{opacity:0}}
+@keyframes intro-logo-reveal{from{transform:scale(1);opacity:1}100%{transform:scale(.7);opacity:0}}
 #intro-logo{display:block;width:min(64vw,220px);margin:0 auto 18px}
 #intro-caption{margin:0;font:inherit;font-size:1.3rem;font-weight:700}
 #intro-progress{height:5px;width:min(70%,220px);margin:24px auto 0;border-radius:20px;overflow:hidden;background:#623519}
 #intro-progress span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff7435,#ffd582);transform-origin:left;transform:scaleX(0)}
-#intro[open] #intro-progress span{animation:intro-load 2s linear forwards}
+#intro[open] #intro-progress span{animation:intro-load 2.6s linear forwards}
 @keyframes intro-load{to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){#intro[open],#intro[open]::backdrop,#intro[open] #intro-logo,#intro[open] #intro-progress span{animation:none}#intro-progress span{transform:scaleX(.5)}}
 #product-allergens{margin:12px 0;text-align:left}
@@ -344,7 +346,18 @@ html.intro-pending body>*{visibility:hidden}
 var $=function(i){return document.getElementById(i)},b=$('menuBtn'),p=$('pick'),m=$('carta');
 function sync(){document.documentElement.style.overflow=(p.hidden&&m.hidden&&p4.hidden)?'':'hidden'}
 function set(e,on){e.hidden=!on;sync()}
-function openCarta(){set(m,true);activateTab($('t-f'));document.dispatchEvent(new Event('troas-carousel-open'));m.scrollTop=0;$('cX').focus()}
+function openCarta(){
+  var rect=b.getBoundingClientRect();
+  m.style.setProperty('--open-x',(rect.left+rect.width/2)+'px');
+  m.style.setProperty('--open-y',(rect.top+rect.height/2)+'px');
+  var x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+  m.style.setProperty('--open-r',(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+12)+'px');
+  m.classList.remove('is-revealing');
+  set(m,true);activateTab($('t-f'));document.dispatchEvent(new Event('troas-carousel-open'));m.scrollTop=0;
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void m.offsetWidth;m.classList.add('is-revealing')}
+  $('cX').focus({preventScroll:true});
+}
+m.addEventListener('animationend',function(event){if(event.target===m&&event.animationName==='menu-circle-in')m.classList.remove('is-revealing')});
 b.onclick=openCarta;
 function closeChooser(){set(p,false);b.focus()}
 $('pX').onclick=closeChooser;
@@ -407,7 +420,7 @@ function openIntro(){
   intro.showModal();
   document.documentElement.classList.remove('intro-pending');
   try{sessionStorage.setItem('troas-intro-progress-seen','1')}catch{}
-  window.setTimeout(function(){if(intro.open)intro.close()},matchMedia('(prefers-reduced-motion: reduce)').matches?2000:2280);
+  window.setTimeout(function(){if(intro.open)intro.close()},3000);
 }
 window.addEventListener('DOMContentLoaded',openIntro,{once:true});
 
