@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Troas Burger</title>
 <meta name="theme-color" content="#120907">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,6 +20,8 @@
 })();
 </script>
 <style>
+html{touch-action:pan-x pan-y}
+
 :root{--bg:#120907;--bg2:#2a0d09;--cream:#f7e3bd;--red:#c4281c;--ember:#ff7a1a;--gold:#ffb43a;--ink:#0b0504;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120907;--bg2:#2a0d09}}
 :root[data-theme="dark"]{--bg:#120907;--bg2:#2a0d09}
@@ -1558,6 +1560,14 @@ function animateCartButton(button){
   document.addEventListener('troas-cart-change',()=>detail.querySelectorAll('.carousel-add').forEach(button=>button.refreshQuantity()));
   document.addEventListener('troas-languagechange',render);
   render();
+})();
+</script>
+<script>
+(function(){
+  for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+  document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false});
+  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()});
 })();
 </script>
 </body></html>
