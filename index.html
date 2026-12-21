@@ -71,8 +71,8 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 .back{margin-top:16px;border:0;background:none;font-size:1.15rem;font-weight:700;text-decoration:underline}
 .carta{position:fixed;inset:0;z-index:20;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse 90% 35% at 50% 0,var(--bg2),var(--bg) 70%);padding:0 14px calc(24px + env(safe-area-inset-bottom,0px))}
 .cin{max-width:1040px;margin:0 auto}
-.carta.is-preparing{visibility:hidden}
-.menu-transition-circle{position:fixed;z-index:26;pointer-events:none;border-radius:50%;background:radial-gradient(circle,var(--bg2),var(--bg) 75%);box-shadow:0 0 0 1px var(--red);will-change:transform,opacity;transform-origin:center;contain:strict}
+.carta.is-revealing{z-index:26;pointer-events:none;will-change:clip-path}
+.menu-revealing .stage .fire,.menu-revealing .stage .logo,.menu-revealing .stage .cta{animation-play-state:paused}
 .chead{position:sticky;top:0;z-index:3;padding:calc(12px + env(safe-area-inset-top,0px)) 0 10px;background:var(--bg)}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .hrow h2{margin:0;font-family:'Alfa Slab One',Georgia,serif;font-weight:400;font-size:clamp(1.5rem,6vw,2.4rem)}
@@ -355,32 +355,30 @@ function prepareCarta(){
 function openCarta(event){
   if(openingCarta||!m.hidden)return;
   var source=(event&&event.currentTarget)||b;
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches||typeof source.animate!=='function'){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||typeof m.animate!=='function'||!CSS.supports('clip-path','inset(0 round 20px)')){
     set(p,false);prepareCarta();$('cX').focus({preventScroll:true});return;
   }
   openingCarta=true;
   var rect=source.getBoundingClientRect();
-  var x=rect.left+rect.width/2,y=rect.top+rect.height/2;
-  var radius=Math.max(1,Math.hypot(rect.width,rect.height)/2+4);
-  var finalRadius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+20;
-  var circle=document.createElement('div');
-  circle.className='menu-transition-circle';circle.setAttribute('aria-hidden','true');
-  Object.assign(circle.style,{left:(x-radius)+'px',top:(y-radius)+'px',width:(radius*2)+'px',height:(radius*2)+'px'});
-  document.body.appendChild(circle);
-  var expansion=circle.animate([
-    {transform:'scale(1)'},
-    {transform:'scale('+finalRadius/radius+')'}
-  ],{duration:590,easing:'cubic-bezier(.32,.08,.23,1)',fill:'forwards'});
-  circle.animate([{opacity:0},{opacity:1}],{duration:80,fill:'forwards'});
-  m.classList.add('is-preparing');
+  var radius=Math.min(parseFloat(getComputedStyle(source).borderTopLeftRadius)||0,rect.height/2,rect.width/2);
+  document.documentElement.classList.add('menu-revealing');
+  m.classList.add('is-revealing');
   prepareCarta();
-  expansion.finished.then(function(){
-    set(p,false);m.classList.remove('is-preparing');
-    return circle.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'}).finished;
-  }).finally(function(){
-    circle.remove();m.classList.remove('is-preparing');openingCarta=false;
-    if(!m.hidden)$('cX').focus({preventScroll:true});
-  });
+  var bounds=m.getBoundingClientRect();
+  var start='inset('+(rect.top-bounds.top)+'px '+(bounds.right-rect.right)+'px '+(bounds.bottom-rect.bottom)+'px '+(rect.left-bounds.left)+'px round '+radius+'px)';
+  var end='inset(-32px -32px -32px -32px round 28px)';
+  m.style.clipPath=start;
+  // Render the featured content at its final size before the reveal starts.
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    var reveal=m.animate([{clipPath:start},{clipPath:end}],{
+      duration:720,easing:'cubic-bezier(.25,.55,.3,1)',fill:'forwards'
+    });
+    reveal.finished.then(function(){},function(){}).then(function(){
+      set(p,false);m.style.removeProperty('clip-path');reveal.cancel();
+      m.classList.remove('is-revealing');document.documentElement.classList.remove('menu-revealing');openingCarta=false;
+      if(!m.hidden)$('cX').focus({preventScroll:true});
+    });
+  })});
 }
 b.onclick=openCarta;
 function closeChooser(){set(p,false);b.focus()}
