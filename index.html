@@ -223,6 +223,8 @@ html.intro-pending body>*{visibility:hidden}
 #carousel-status{min-height:1.3em;font-size:.95rem;color:var(--cream);text-align:center;margin:8px 0}
 @media(max-width:360px){.carousel-image{height:180px}.carousel-description{font-size:.98rem;line-height:1.35}.carousel-detail{padding-inline:7px}.cart-bar .order{font-size:.87rem;min-width:0;flex:1;padding:9px 5px}.cart-bar .order svg{width:17px;height:17px}.cart-bar{gap:5px;position:static}}
 @media(prefers-reduced-motion:reduce){.carousel-image{transition:none}.carousel-track{scroll-behavior:auto!important}}
+.delivery-today{display:flex;align-items:center;justify-content:center;gap:9px;margin:6px auto 12px;padding:10px 12px;border:1px solid var(--gold);border-radius:14px;color:var(--cream);background:#351308;text-align:center;font-size:clamp(1.05rem,4.6vw,1.35rem);font-weight:700;line-height:1.2}
+.delivery-today svg{flex:none;color:var(--gold);width:26px;height:26px}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -1677,6 +1679,42 @@ function animateCartButton(button){
   document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
   document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false});
   document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()});
+})();
+</script>
+<script>
+(() => {
+  // Aviso de un solo día, con el horario peninsular de diciembre.
+  const from = Date.parse('2026-12-27T00:00:00+01:00');
+  const until = Date.parse('2026-12-27T21:00:00+01:00');
+  const menu = document.getElementById('carta');
+  const header = menu.querySelector('.chead');
+  const notice = document.createElement('aside');
+  notice.className = 'delivery-today';
+  notice.setAttribute('role','status');
+  notice.innerHTML = '<svg class="s" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-moto"/></svg><span></span>';
+  const labels = {
+    es:'Deliveries activo hoy después de las 9.',
+    en:'Delivery available today after 9 pm.',
+    fr:'Livraison disponible aujourd’hui après 21 h.',
+    nl:'Vandaag bezorgen we vanaf 21.00 uur.'
+  };
+  let timer;
+  function refreshNotice(){
+    clearTimeout(timer);
+    const now = Date.now();
+    if(now < from || now >= until){
+      notice.remove();
+      return;
+    }
+    notice.querySelector('span').textContent = labels[document.documentElement.lang] || labels.es;
+    if(!notice.isConnected) header.after(notice);
+    timer = setTimeout(refreshNotice, until - now);
+  }
+  refreshNotice();
+  document.addEventListener('troas-carousel-open',refreshNotice);
+  document.addEventListener('troas-languagechange',refreshNotice);
+  document.addEventListener('visibilitychange',refreshNotice);
+  window.addEventListener('pageshow',refreshNotice);
 })();
 </script>
 </body></html>
