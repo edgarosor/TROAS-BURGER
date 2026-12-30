@@ -146,6 +146,8 @@ svg.pbig{display:block;width:60px;height:60px;margin:0 auto 10px;color:var(--gol
 .cart-bar .cart-primary,.cart-action{background:var(--gold);color:var(--ink)}
 .cart-action{display:block;width:100%;margin-top:12px;padding:10px;border:1px solid var(--cream);border-radius:999px;font-family:inherit;font-size:1.15rem;font-weight:700;text-align:center;text-decoration:none}
 .cart-action[hidden]{display:none}
+#wa-status{font:14px/1.35 system-ui;color:var(--cream);text-align:center;margin:10px 0 0}
+#cart-send:disabled{opacity:.75}
 #cart{max-height:85dvh;overflow:auto}
 #cart .product-box{padding-right:22px}
 #cart-title{padding-right:38px}
@@ -356,7 +358,9 @@ html.intro-pending body>*{visibility:hidden}
 <p id="cart-total" hidden></p>
 <p id="menu-payment-notice" role="status" hidden></p>
 <button type="button" class="cart-action" id="pay-start" hidden>Pagar en línea</button>
-<a class="cart-action" id="cart-send" target="_blank" rel="noopener" hidden>Pedir por WhatsApp</a></div>
+<button type="button" class="cart-action" id="cart-send" hidden>Pedir por WhatsApp</button>
+<p id="wa-status" role="status" hidden></p>
+<a id="wa-fallback" class="cart-action" rel="noopener" hidden></a></div>
 <section id="pay-panel" hidden>
 <p id="pay-status" role="status"></p>
 <div id="pay-widget"></div>
@@ -1006,7 +1010,10 @@ function animateCartButton(button){
     message.push('',delivery?'Reparto a domicilio — '+money(fee,'es-ES'):'Recogida en el local — gratis',
       'Total: '+money(cents+fee,'es-ES'));
     shop.searchParams.set('text',message.join('\n'));
-    send.href=shop.href;
+    waStatus.hidden=!counts;
+    waStatus.textContent=waLabels()[0];
+    waFallback.hidden=true;
+    if(!counts)resetAttempt();
     renderPayment();
   }
 
@@ -1063,7 +1070,54 @@ function animateCartButton(button){
   });
   method.addEventListener('change',render);
   customerName.addEventListener('input',render);
-  send.addEventListener('click',event=>{if(!customerValid())event.preventDefault()});
+  const waStatus=document.getElementById('wa-status'),waFallback=document.getElementById('wa-fallback');
+  const waCopy={
+    es:['Registramos el pedido al pulsar. Envía el mensaje en WhatsApp para confirmarlo.','Guardando pedido…','No pudimos comprobar el registro. Reintenta o envía el mensaje directamente al local.','Abrir WhatsApp directamente'],
+    en:['We register your order when you tap. Send the WhatsApp message to confirm it.','Saving order…','We could not verify the order. Retry or message the restaurant directly.','Open WhatsApp directly'],
+    fr:['Votre commande est enregistrée au clic. Envoyez le message WhatsApp pour la confirmer.','Enregistrement…','Enregistrement non vérifié. Réessayez ou écrivez directement au restaurant.','Ouvrir WhatsApp directement'],
+    nl:['We registreren je bestelling zodra je klikt. Stuur het WhatsApp-bericht om te bevestigen.','Bestelling opslaan…','Registratie niet bevestigd. Probeer opnieuw of stuur het restaurant een bericht.','WhatsApp direct openen']
+  };
+  function waLabels(){return waCopy[document.documentElement.lang]||waCopy.es;}
+  const attemptKey='troas-wa-attempt';
+  let waAttempt;
+  function resetAttempt(){
+    waAttempt=null;
+    try{sessionStorage.removeItem(attemptKey);}catch{}
+  }
+  // The server also signs the items, name and delivery method. Retries reuse one record.
+  function whatsappAttempt(){
+    try{waAttempt=JSON.parse(sessionStorage.getItem(attemptKey))||waAttempt;}catch{}
+    if(!waAttempt||Date.now()>=waAttempt.until){
+      waAttempt={id:crypto.randomUUID(),until:Date.now()+15*60*1000};
+      try{sessionStorage.setItem(attemptKey,JSON.stringify(waAttempt));}catch{}
+    }
+    return waAttempt.id;
+  }
+  send.addEventListener('click',async()=>{
+    if(send.disabled||creating||payment||!items.size||!customerValid())return;
+    render();
+    const url=new URL(shop.href),t=waLabels();
+    send.disabled=true;
+    cartContents.inert=true;
+    waStatus.textContent=t[1];
+    try{
+      const order={action:'whatsapp',customerName:customerName.value,items:[...items],method:method.querySelector('input:checked').value,attempt:whatsappAttempt()};
+      order.expectedAmount=order.items.reduce((sum,[key,qty])=>sum+catalog.get(key).cents*qty,order.method==='delivery'?deliveryFee:0);
+      const result=await paymentRequest(order);
+      if(result.amount!==order.expectedAmount||!/^troas-wa-[A-Za-z0-9_-]{32}$/.test(result.reference))throw Error('Invalid WhatsApp order');
+      url.searchParams.set('text',url.searchParams.get('text')+'\nReferencia: WA-'+result.reference.slice(-8).toUpperCase());
+      waStatus.textContent=t[0];
+      location.assign(url.href);
+    }catch{
+      waStatus.textContent=t[2];
+      waFallback.href=shop.href;
+      waFallback.textContent=t[3];
+      waFallback.hidden=false;
+    }finally{
+      cartContents.inert=false;
+      send.disabled=false;
+    }
+  });
   document.addEventListener('troas-languagechange',render);
   render();
 })();
