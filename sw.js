@@ -1,4 +1,30 @@
-const C='troas-v14',A=['./','index.html','manifest.webmanifest','assets/la-desmechada.png'];
+const C='troas-v15',A=[
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "assets/la-desmechada.png",
+  "icons/apple-touch-icon.png",
+  "assets/carta-13f3988366dff2.png",
+  "assets/carta-0575c1f4909b80.png",
+  "assets/carta-6b4103d02bdc6d.png",
+  "assets/carta-69d993638ed5fb.png",
+  "assets/carta-6499e132498cc5.png",
+  "assets/carta-b2276299676fc6.webp",
+  "assets/carta-fe0d122e6da755.webp",
+  "assets/carta-9ffa405a2baf90.webp",
+  "assets/carta-c145279878d857.webp",
+  "assets/carta-289cc14cd09a74.webp",
+  "assets/carta-6586198167e81d.webp",
+  "assets/carta-25b9ec44a05e52.png",
+  "assets/carta-a242ecf2a56545.png",
+  "assets/carta-2f713d62cac2dd.png",
+  "assets/carta-083290ba56e705.png",
+  "assets/carta-9be8a28cf29dcd.png",
+  "assets/carta-7d4e8ed7aa94cd.png",
+  "assets/carta-e60e3f69220e9a.png",
+  "assets/carta-f7de5fd68580d6.png",
+  "assets/carta-60178a87d7bf77.png"
+];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match('index.html'))))});
