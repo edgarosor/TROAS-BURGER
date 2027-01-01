@@ -1,4 +1,4 @@
-const C='troas-v15',A=[
+const C='troas-v16',A=[
   "./",
   "index.html",
   "manifest.webmanifest",
